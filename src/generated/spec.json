@@ -1,0 +1,2239 @@
+{
+  "root": "Col",
+  "components": {
+    "Col": {
+      "signature": "Col(children: Node[], gap?: number, align?: \"start\" | \"center\" | \"end\" | \"stretch\")",
+      "description": "Vertical layout. Without gap it spaces blocks like an article."
+    },
+    "Row": {
+      "signature": "Row(children: Node[], gap?: number, align?: \"start\" | \"center\" | \"end\" | \"stretch\", justify?: \"start\" | \"center\" | \"end\" | \"between\", wrap?: boolean)",
+      "description": "Horizontal layout; items are vertically centered."
+    },
+    "Grid": {
+      "signature": "Grid(children: Node[], columns?: number, minChildWidth?: number, gap?: number)",
+      "description": "Equal columns, 1 to 12 (default 2). With minChildWidth (px), columns drop on narrow screens."
+    },
+    "Card": {
+      "signature": "Card(children: Node[], variant?: \"outline\" | \"soft\", gap?: number, padding?: number)",
+      "description": "Panel with a border; soft is a filled panel for summaries."
+    },
+    "Carousel": {
+      "signature": "Carousel(children: Node[], itemWidth?: number, gap?: number)",
+      "description": "Horizontal row that scrolls and snaps, each child an item itemWidth px wide (default 240): photos, cards, options, days."
+    },
+    "Popover": {
+      "signature": "Popover(trigger: string | Node[], content: string | Node[])",
+      "description": "Shows content in a small panel when the trigger is clicked: a definition, a source, details behind an Icon(\"info\", \"sm\"). The trigger is text or an Icon, never a Button: it is a button already."
+    },
+    "Divider": {
+      "signature": "Divider()",
+      "description": "A thin horizontal rule between blocks."
+    },
+    "Spacer": {
+      "signature": "Spacer()",
+      "description": "Fills the free space in a Row."
+    },
+    "Title": {
+      "signature": "Title(text: string, size?: \"sm\" | \"md\" | \"lg\" | \"xl\" | \"2xl\" | \"3xl\", color?: Color)",
+      "description": "Heading; md for a card title, lg for a section, 2xl for a big number."
+    },
+    "Text": {
+      "signature": "Text(text: string | Node[], size?: \"xs\" | \"sm\" | \"md\" | \"lg\", color?: Color, weight?: \"normal\" | \"medium\" | \"semibold\", italic?: boolean, lineThrough?: boolean, tabularNums?: boolean, maxLines?: number)",
+      "description": "Paragraph; supports **bold**, *italic*, `code` and [links](https://…). text may be a list mixing strings and inline components: [Icon(\"clock\", \"sm\"), \" 25 min · \", Badge(\"Easy\")]."
+    },
+    "Caption": {
+      "signature": "Caption(text: string, color?: Color)",
+      "description": "Small secondary text."
+    },
+    "Label": {
+      "signature": "Label(text: string)",
+      "description": "Field or group label."
+    },
+    "Badge": {
+      "signature": "Badge(text: string, color?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"purple\" | \"pink\", icon?: string)",
+      "description": "Pill tag; icon is an optional leading lucide name."
+    },
+    "Link": {
+      "signature": "Link(text: string, url: string)",
+      "description": "Opens an http(s) URL in a new tab."
+    },
+    "List": {
+      "signature": "List(items: (string | ListItem)[], marker?: \"bullet\" | \"number\" | \"none\", timeline?: boolean)",
+      "description": "timeline joins the markers with a line."
+    },
+    "ListItem": {
+      "signature": "ListItem(title: string, description?: string, marker?: string, children?: Node[])",
+      "description": "marker replaces the bullet or number, e.g. a time or an emoji."
+    },
+    "Markdown": {
+      "signature": "Markdown(text: string)",
+      "description": "Prose with headings, lists, quotes, code and tables."
+    },
+    "Quote": {
+      "signature": "Quote(text: string, cite?: string)",
+      "description": "A quotation or a callout with a side rule; cite names the source."
+    },
+    "Code": {
+      "signature": "Code(code: string, language?: string)",
+      "description": "Code block with a copy button."
+    },
+    "Math": {
+      "signature": "Math(tex: string, inline?: boolean)",
+      "description": "LaTeX formula, e.g. Math(\"E = mc^2\"); inline true to sit in a Text list."
+    },
+    "Button": {
+      "signature": "Button(label: string, action?: ActionExpression, variant?: \"solid\" | \"outline\" | \"soft\" | \"ghost\", color?: \"primary\" | \"danger\" | \"success\", size?: \"sm\" | \"md\" | \"lg\", icon?: string, disabled?: boolean, block?: boolean)",
+      "description": "icon is a lucide name. Without an action it sends its label to the assistant."
+    },
+    "IconButton": {
+      "signature": "IconButton(icon: string, action?: ActionExpression, label?: string, variant?: \"outline\" | \"ghost\" | \"solid\")",
+      "description": "Round icon-only button; label is read aloud. Needs an action."
+    },
+    "Input": {
+      "signature": "Input(value: $binding<string | number>, label?: string, type?: \"text\" | \"number\", placeholder?: string, rules?: Rules)",
+      "description": "Text or number field; a number field stores numbers, and null when emptied."
+    },
+    "TextArea": {
+      "signature": "TextArea(value: $binding<string>, label?: string, placeholder?: string, rows?: number, rules?: Rules)",
+      "description": "Multi-line text field; rows is 2 to 20 (default 3)."
+    },
+    "Select": {
+      "signature": "Select(value: $binding<string>, options: (string | {value: string, label: string})[], label?: string, placeholder?: string, rules?: Rules)",
+      "description": "Dropdown, for long option lists."
+    },
+    "SegmentedControl": {
+      "signature": "SegmentedControl(value: $binding<string>, options: (string | {value: string, label: string})[], block?: boolean)",
+      "description": "2 to 4 short choices in a row."
+    },
+    "Slider": {
+      "signature": "Slider(value: $binding<number>, min: number, max: number, step?: number, label?: string, unit?: string, marks?: {value: number, label: string}[])",
+      "description": "Shows label and value; unit like \"%\" or \"$\" formats the value."
+    },
+    "Checkbox": {
+      "signature": "Checkbox(checked: $binding<boolean>, label: string, lineThrough?: boolean, rules?: Rules)",
+      "description": "lineThrough strikes the label when checked, for to-do lists. rules takes only required."
+    },
+    "RadioGroup": {
+      "signature": "RadioGroup(value: $binding<string>, options: (string | {value: string, label: string, description?: string})[], label?: string, variant?: \"list\" | \"pills\" | \"cards\", rules?: Rules)",
+      "description": "pills for short choices; cards for choices that need a description line."
+    },
+    "DatePicker": {
+      "signature": "DatePicker(value: $binding<string>, label?: string, min?: string, max?: string, rules?: Rules)",
+      "description": "Dates, min and max are \"YYYY-MM-DD\". rules takes only required."
+    },
+    "Timer": {
+      "signature": "Timer(seconds: $binding<number>, label?: string)",
+      "description": "Countdown with start, pause and reset. It counts the bound seconds down to 0, so other statements can react, e.g. $left == 0."
+    },
+    "Form": {
+      "signature": "Form(children: Node[])",
+      "description": "Groups fields; their values go with any @ToAssistant inside, once every field's rules pass."
+    },
+    "Icon": {
+      "signature": "Icon(name: string, size?: \"sm\" | \"md\" | \"lg\" | \"xl\", color?: Color)",
+      "description": "Lucide icon by name, e.g. \"map-pin\"."
+    },
+    "Table": {
+      "signature": "Table(columns: string[], rows: any[][])",
+      "description": "Each row lists its cells in column order; a cell may be a component. Number columns align right."
+    },
+    "Chart": {
+      "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"percent\", stacked?: boolean, height?: number)",
+      "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). format applies to pie and donut only: \"percent\" shows each slice as a share of the total, \"number\" its value. stacked stacks bar and area series. height sets the plot height in px; pie and donut ignore it and size themselves."
+    },
+    "Flashcard": {
+      "signature": "Flashcard(front: string | Node[], back: string | Node[], hint?: string)",
+      "description": "Card that flips between front and back when tapped. Put several in a Carousel or Grid."
+    },
+    "Celebration": {
+      "signature": "Celebration(when: boolean)",
+      "description": "Bursts confetti when its condition turns true, e.g. Celebration($score == 5) at the end of a quiz."
+    },
+    "HtmlView": {
+      "signature": "HtmlView(html: string, height?: number, title?: string)",
+      "description": "Sandboxed HTML page with inline JS, for games and canvas. No network except script CDNs. Fits its content unless height is set."
+    },
+    "StatCard": {
+      "signature": "StatCard(label: string, value: string | number, delta?: string | number, tone?: \"neutral\" | \"positive\" | \"negative\" | \"accent\")",
+      "description": "Kartu metrik KPI bergaya Apple Liquid Glass untuk menampilkan angka penting, tren/delta, dan label singkat."
+    },
+    "MermaidDiagram": {
+      "signature": "MermaidDiagram(code: string, title?: string)",
+      "description": "Diagram Mermaid interaktif (flowchart, sequenceDiagram, mindmap, erDiagram) dengan pan/zoom & ekspor PNG/SVG. Gunakan ([\"Mulai\"]) untuk kapsul, (\"Langkah\") untuk kartu membulat, {\"Keputusan?\"} khusus cabang, serta subgraph/classDef untuk pengelompokan visual, dan selalu kutip label yang berisi spasi atau tanda kurung."
+    },
+    "AudioSpeakCard": {
+      "signature": "AudioSpeakCard(title: string, text: string)",
+      "description": "Kartu ringkasan audio dengan tombol putar 1-klik yang membacakan teks menggunakan engine TTS Indonesia 100% lokal/offline."
+    },
+    "InteractiveQuiz": {
+      "signature": "InteractiveQuiz(title: string, questions: {question: string, options: (string | Record<string, any>)[], answerIndex?: number | string, answer?: number | string, explanation?: string}[])",
+      "description": "Kuis pilihan ganda interaktif dengan penilaian skor otomatis dan penjelasan langsung per soal. options berupa array string biasa (mis. [\"Opsi A\", \"Opsi B\", \"Opsi C\"])."
+    },
+    "KanbanBoard": {
+      "signature": "KanbanBoard(title: string, columns: {name: string, items: (string | Record<string, any>)[]}[])",
+      "description": "Papan Kanban interaktif untuk rencana belajar, roadmap proyek, atau manajemen tugas; pengguna dapat memindahkan kartu antar kolom dan menambah item baru."
+    }
+  },
+  "componentGroups": [
+    {
+      "name": "Layout",
+      "components": [
+        "Col",
+        "Row",
+        "Grid",
+        "Card",
+        "Carousel",
+        "Popover",
+        "Divider",
+        "Spacer"
+      ],
+      "notes": [
+        "Selalu gunakan Col sebagai root. Gunakan Grid, Row, atau Carousel untuk kartu berdampingan yang ringkas.",
+        "Gunakan argumen posisi sesuai urutan signature, mis. Col([Text(\"...\")]); jangan menulis argumen bernama seperti children: [...]."
+      ]
+    },
+    {
+      "name": "Content",
+      "components": [
+        "Title",
+        "Text",
+        "Caption",
+        "Label",
+        "Badge",
+        "Link",
+        "Markdown",
+        "Quote",
+        "Code",
+        "Math",
+        "Icon",
+        "HtmlView"
+      ],
+      "notes": [
+        "Untuk pertanyaan pengetahuan sederhana, cukup gunakan Col([Markdown(\"...\")]) atau jawab langsung dengan teks ringkas.",
+        "Gunakan Code untuk potongan kode dan Math untuk rumus matematika."
+      ]
+    },
+    {
+      "name": "Data & Visualization",
+      "components": [
+        "StatCard",
+        "Table",
+        "Chart",
+        "MermaidDiagram",
+        "List",
+        "ListItem"
+      ],
+      "notes": [
+        "Gunakan Grid([StatCard(...), StatCard(...)], columns, 280) untuk ringkasan KPI/metrik utama agar kolom turun otomatis pada layar menengah/kecil.",
+        "Gunakan MermaidDiagram untuk flowchart/arsitektur interaktif dengan pan/zoom.",
+        "Table WAJIB memiliki 2 argumen terpisah: argumen 1 array nama kolom, argumen 2 array baris data. Contoh: Table([\"Sumber\", \"Biaya\"], [[\"Surya\", \"Sedang\"], [\"Angin\", \"Rendah\"]])."
+      ]
+    },
+    {
+      "name": "Learning, Media & Utility",
+      "components": [
+        "Flashcard",
+        "Timer",
+        "Celebration",
+        "AudioSpeakCard",
+        "InteractiveQuiz",
+        "KanbanBoard"
+      ],
+      "notes": [
+        "Gunakan InteractiveQuiz untuk kuis pilihan ganda interaktif dengan skor otomatis, KanbanBoard untuk papan tugas/roadmap yang bisa dipindah antar kolom, Flashcard untuk kartu hafalan, Timer untuk fokus, AudioSpeakCard untuk ringkasan suara lokal, dan Celebration saat menyelesaikan latihan."
+      ]
+    },
+    {
+      "name": "Forms & Controls",
+      "components": [
+        "Form",
+        "Input",
+        "TextArea",
+        "Select",
+        "SegmentedControl",
+        "Checkbox",
+        "RadioGroup",
+        "Slider",
+        "DatePicker",
+        "Button",
+        "IconButton"
+      ],
+      "notes": [
+        "Gunakan $variabel untuk state reaktif 2 arah (mis. $tab = \"ringkas\", $nilai = 10) dan @Set / @Reset pada Button.",
+        "Setiap Form dapat memakai Button dengan @ToAssistant(\"...\"), @Speak(\"...\"), @SaveMemory(\"...\"), @OpenPodcast(), @CopyText(\"...\"), @PinMiniApp(\"...\"), atau @ExportReport(\"judul\", \"isi markdown\")."
+      ]
+    }
+  ],
+  "actions": {
+    "Speak": {
+      "signature": "Speak(text: string)",
+      "description": "Membacakan teks secara langsung memakai Neural TTS Indonesia 100% lokal."
+    },
+    "SaveMemory": {
+      "signature": "SaveMemory(content: string, category?: \"profil\" | \"preferensi\" | \"proyek\" | \"fakta\")",
+      "description": "Menyimpan fakta atau preferensi penting ke Memori Lokal SQLite lintas-percakapan."
+    },
+    "OpenPodcast": {
+      "signature": "OpenPodcast(topic?: string)",
+      "description": "Membuka Studio Podcast 2 Host lokal untuk membahas topik atau percakapan aktif."
+    },
+    "CopyText": {
+      "signature": "CopyText(text: string)",
+      "description": "Menyalin teks atau potongan kode ke clipboard perangkat pengguna."
+    },
+    "PinMiniApp": {
+      "signature": "PinMiniApp(title?: string)",
+      "description": "Menyimpan aplikasi mini Generative UI aktif ke Rak Mini-App Lokal (SQLite)."
+    },
+    "ExportReport": {
+      "signature": "ExportReport(title: string, markdown: string)",
+      "description": "Mengunduh ringkasan atau laporan sebagai file Markdown (.md) lokal."
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Col": {
+        "$ref": "#/$defs/Col"
+      },
+      "Row": {
+        "$ref": "#/$defs/Row"
+      },
+      "Grid": {
+        "$ref": "#/$defs/Grid"
+      },
+      "Card": {
+        "$ref": "#/$defs/Card"
+      },
+      "Carousel": {
+        "$ref": "#/$defs/Carousel"
+      },
+      "Popover": {
+        "$ref": "#/$defs/Popover"
+      },
+      "Divider": {
+        "$ref": "#/$defs/Divider"
+      },
+      "Spacer": {
+        "$ref": "#/$defs/Spacer"
+      },
+      "Title": {
+        "$ref": "#/$defs/Title"
+      },
+      "Text": {
+        "$ref": "#/$defs/Text"
+      },
+      "Caption": {
+        "$ref": "#/$defs/Caption"
+      },
+      "Label": {
+        "$ref": "#/$defs/Label"
+      },
+      "Badge": {
+        "$ref": "#/$defs/Badge"
+      },
+      "Link": {
+        "$ref": "#/$defs/Link"
+      },
+      "List": {
+        "$ref": "#/$defs/List"
+      },
+      "ListItem": {
+        "$ref": "#/$defs/ListItem"
+      },
+      "Markdown": {
+        "$ref": "#/$defs/Markdown"
+      },
+      "Quote": {
+        "$ref": "#/$defs/Quote"
+      },
+      "Code": {
+        "$ref": "#/$defs/Code"
+      },
+      "Math": {
+        "$ref": "#/$defs/Math"
+      },
+      "Button": {
+        "$ref": "#/$defs/Button"
+      },
+      "IconButton": {
+        "$ref": "#/$defs/IconButton"
+      },
+      "Input": {
+        "$ref": "#/$defs/Input"
+      },
+      "TextArea": {
+        "$ref": "#/$defs/TextArea"
+      },
+      "Select": {
+        "$ref": "#/$defs/Select"
+      },
+      "SegmentedControl": {
+        "$ref": "#/$defs/SegmentedControl"
+      },
+      "Slider": {
+        "$ref": "#/$defs/Slider"
+      },
+      "Checkbox": {
+        "$ref": "#/$defs/Checkbox"
+      },
+      "RadioGroup": {
+        "$ref": "#/$defs/RadioGroup"
+      },
+      "DatePicker": {
+        "$ref": "#/$defs/DatePicker"
+      },
+      "Timer": {
+        "$ref": "#/$defs/Timer"
+      },
+      "Form": {
+        "$ref": "#/$defs/Form"
+      },
+      "Icon": {
+        "$ref": "#/$defs/Icon"
+      },
+      "Table": {
+        "$ref": "#/$defs/Table"
+      },
+      "Chart": {
+        "$ref": "#/$defs/Chart"
+      },
+      "Flashcard": {
+        "$ref": "#/$defs/Flashcard"
+      },
+      "Celebration": {
+        "$ref": "#/$defs/Celebration"
+      },
+      "HtmlView": {
+        "$ref": "#/$defs/HtmlView"
+      },
+      "StatCard": {
+        "$ref": "#/$defs/StatCard"
+      },
+      "MermaidDiagram": {
+        "$ref": "#/$defs/MermaidDiagram"
+      },
+      "AudioSpeakCard": {
+        "$ref": "#/$defs/AudioSpeakCard"
+      },
+      "InteractiveQuiz": {
+        "$ref": "#/$defs/InteractiveQuiz"
+      },
+      "KanbanBoard": {
+        "$ref": "#/$defs/KanbanBoard"
+      }
+    },
+    "required": [
+      "Col",
+      "Row",
+      "Grid",
+      "Card",
+      "Carousel",
+      "Popover",
+      "Divider",
+      "Spacer",
+      "Title",
+      "Text",
+      "Caption",
+      "Label",
+      "Badge",
+      "Link",
+      "List",
+      "ListItem",
+      "Markdown",
+      "Quote",
+      "Code",
+      "Math",
+      "Button",
+      "IconButton",
+      "Input",
+      "TextArea",
+      "Select",
+      "SegmentedControl",
+      "Slider",
+      "Checkbox",
+      "RadioGroup",
+      "DatePicker",
+      "Timer",
+      "Form",
+      "Icon",
+      "Table",
+      "Chart",
+      "Flashcard",
+      "Celebration",
+      "HtmlView",
+      "StatCard",
+      "MermaidDiagram",
+      "AudioSpeakCard",
+      "InteractiveQuiz",
+      "KanbanBoard"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Col": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "gap": {
+            "type": "number"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "start",
+              "center",
+              "end",
+              "stretch"
+            ]
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Vertical layout. Without gap it spaces blocks like an article."
+      },
+      "Node": {},
+      "Row": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "gap": {
+            "type": "number"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "start",
+              "center",
+              "end",
+              "stretch"
+            ]
+          },
+          "justify": {
+            "type": "string",
+            "enum": [
+              "start",
+              "center",
+              "end",
+              "between"
+            ]
+          },
+          "wrap": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Horizontal layout; items are vertically centered."
+      },
+      "Grid": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "columns": {
+            "type": "number"
+          },
+          "minChildWidth": {
+            "type": "number"
+          },
+          "gap": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Equal columns, 1 to 12 (default 2). With minChildWidth (px), columns drop on narrow screens."
+      },
+      "Card": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "outline",
+              "soft"
+            ]
+          },
+          "gap": {
+            "type": "number"
+          },
+          "padding": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Panel with a border; soft is a filled panel for summaries."
+      },
+      "Carousel": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "itemWidth": {
+            "type": "number"
+          },
+          "gap": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Horizontal row that scrolls and snaps, each child an item itemWidth px wide (default 240): photos, cards, options, days."
+      },
+      "Popover": {
+        "type": "object",
+        "properties": {
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Node"
+                }
+              }
+            ]
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Node"
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "trigger",
+          "content"
+        ],
+        "additionalProperties": false,
+        "description": "Shows content in a small panel when the trigger is clicked: a definition, a source, details behind an Icon(\"info\", \"sm\"). The trigger is text or an Icon, never a Button: it is a button already."
+      },
+      "Divider": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "A thin horizontal rule between blocks."
+      },
+      "Spacer": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Fills the free space in a Row."
+      },
+      "Title": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg",
+              "xl",
+              "2xl",
+              "3xl"
+            ]
+          },
+          "color": {
+            "$ref": "#/$defs/Color"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Heading; md for a card title, lg for a section, 2xl for a big number."
+      },
+      "Color": {
+        "type": "string"
+      },
+      "Text": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Node"
+                }
+              }
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "xs",
+              "sm",
+              "md",
+              "lg"
+            ]
+          },
+          "color": {
+            "$ref": "#/$defs/Color"
+          },
+          "weight": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "medium",
+              "semibold"
+            ]
+          },
+          "italic": {
+            "type": "boolean"
+          },
+          "lineThrough": {
+            "type": "boolean"
+          },
+          "tabularNums": {
+            "type": "boolean"
+          },
+          "maxLines": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Paragraph; supports **bold**, *italic*, `code` and [links](https://…). text may be a list mixing strings and inline components: [Icon(\"clock\", \"sm\"), \" 25 min · \", Badge(\"Easy\")]."
+      },
+      "Caption": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "color": {
+            "$ref": "#/$defs/Color"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Small secondary text."
+      },
+      "Label": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Field or group label."
+      },
+      "Badge": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "info",
+              "success",
+              "warning",
+              "danger",
+              "purple",
+              "pink"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Pill tag; icon is an optional leading lucide name."
+      },
+      "Link": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "url"
+        ],
+        "additionalProperties": false,
+        "description": "Opens an http(s) URL in a new tab."
+      },
+      "List": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ListItem"
+                }
+              ]
+            }
+          },
+          "marker": {
+            "type": "string",
+            "enum": [
+              "bullet",
+              "number",
+              "none"
+            ]
+          },
+          "timeline": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "timeline joins the markers with a line."
+      },
+      "ListItem": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "marker": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "marker replaces the bullet or number, e.g. a time or an emoji."
+      },
+      "Markdown": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Prose with headings, lists, quotes, code and tables."
+      },
+      "Quote": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "cite": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A quotation or a callout with a side rule; cite names the source."
+      },
+      "Code": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false,
+        "description": "Code block with a copy button."
+      },
+      "Math": {
+        "type": "object",
+        "properties": {
+          "tex": {
+            "type": "string"
+          },
+          "inline": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tex"
+        ],
+        "additionalProperties": false,
+        "description": "LaTeX formula, e.g. Math(\"E = mc^2\"); inline true to sit in a Text list."
+      },
+      "Button": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "outline",
+              "soft",
+              "ghost"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "danger",
+              "success"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "block": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "icon is a lucide name. Without an action it sends its label to the assistant."
+      },
+      "ActionExpression": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "open_url"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "continue_conversation"
+              },
+              "context": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "IconButton": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "label": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "outline",
+              "ghost",
+              "solid"
+            ]
+          }
+        },
+        "required": [
+          "icon"
+        ],
+        "additionalProperties": false,
+        "description": "Round icon-only button; label is read aloud. Needs an action."
+      },
+      "Input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number"
+            ]
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/$defs/Rules"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "Text or number field; a number field stores numbers, and null when emptied."
+      },
+      "Rules": {
+        "type": "object",
+        "properties": {
+          "required": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "boolean"
+          },
+          "numeric": {
+            "type": "boolean"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "minLength": {
+            "type": "number"
+          },
+          "maxLength": {
+            "type": "number"
+          },
+          "pattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TextArea": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "number"
+          },
+          "rules": {
+            "$ref": "#/$defs/Rules"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "Multi-line text field; rows is 2 to 20 (default 3)."
+      },
+      "Select": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "label": {
+            "type": "string"
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/$defs/Rules"
+          }
+        },
+        "required": [
+          "value",
+          "options"
+        ],
+        "additionalProperties": false,
+        "description": "Dropdown, for long option lists."
+      },
+      "SegmentedControl": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "block": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value",
+          "options"
+        ],
+        "additionalProperties": false,
+        "description": "2 to 4 short choices in a row."
+      },
+      "Slider": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "number"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "value",
+          "min",
+          "max"
+        ],
+        "additionalProperties": false,
+        "description": "Shows label and value; unit like \"%\" or \"$\" formats the value."
+      },
+      "Checkbox": {
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lineThrough": {
+            "type": "boolean"
+          },
+          "rules": {
+            "$ref": "#/$defs/Rules"
+          }
+        },
+        "required": [
+          "checked",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "lineThrough strikes the label when checked, for to-do lists. rules takes only required."
+      },
+      "RadioGroup": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "label": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "list",
+              "pills",
+              "cards"
+            ]
+          },
+          "rules": {
+            "$ref": "#/$defs/Rules"
+          }
+        },
+        "required": [
+          "value",
+          "options"
+        ],
+        "additionalProperties": false,
+        "description": "pills for short choices; cards for choices that need a description line."
+      },
+      "DatePicker": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "min": {
+            "type": "string"
+          },
+          "max": {
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/$defs/Rules"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "Dates, min and max are \"YYYY-MM-DD\". rules takes only required."
+      },
+      "Timer": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seconds"
+        ],
+        "additionalProperties": false,
+        "description": "Countdown with start, pause and reset. It counts the bound seconds down to 0, so other statements can react, e.g. $left == 0."
+      },
+      "Form": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Groups fields; their values go with any @ToAssistant inside, once every field's rules pass."
+      },
+      "Icon": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg",
+              "xl"
+            ]
+          },
+          "color": {
+            "$ref": "#/$defs/Color"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Lucide icon by name, e.g. \"map-pin\"."
+      },
+      "Table": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {}
+            }
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Each row lists its cells in column order; a cell may be a component. Number columns align right."
+      },
+      "Chart": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "line",
+              "area",
+              "pie",
+              "donut",
+              "scatter"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            }
+          },
+          "x": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "number",
+              "percent"
+            ]
+          },
+          "stacked": {
+            "type": "boolean"
+          },
+          "height": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ],
+        "additionalProperties": false,
+        "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). format applies to pie and donut only: \"percent\" shows each slice as a share of the total, \"number\" its value. stacked stacks bar and area series. height sets the plot height in px; pie and donut ignore it and size themselves."
+      },
+      "Flashcard": {
+        "type": "object",
+        "properties": {
+          "front": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Node"
+                }
+              }
+            ]
+          },
+          "back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Node"
+                }
+              }
+            ]
+          },
+          "hint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "front",
+          "back"
+        ],
+        "additionalProperties": false,
+        "description": "Card that flips between front and back when tapped. Put several in a Carousel or Grid."
+      },
+      "Celebration": {
+        "type": "object",
+        "properties": {
+          "when": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "when"
+        ],
+        "additionalProperties": false,
+        "description": "Bursts confetti when its condition turns true, e.g. Celebration($score == 5) at the end of a quiz."
+      },
+      "HtmlView": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string"
+          },
+          "height": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "html"
+        ],
+        "additionalProperties": false,
+        "description": "Sandboxed HTML page with inline JS, for games and canvas. No network except script CDNs. Fits its content unless height is set."
+      },
+      "StatCard": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "delta": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "positive",
+              "negative",
+              "accent"
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "Kartu metrik KPI bergaya Apple Liquid Glass untuk menampilkan angka penting, tren/delta, dan label singkat."
+      },
+      "MermaidDiagram": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false,
+        "description": "Diagram Mermaid interaktif (flowchart, sequenceDiagram, mindmap, erDiagram) dengan pan/zoom & ekspor PNG/SVG. Gunakan ([\"Mulai\"]) untuk kapsul, (\"Langkah\") untuk kartu membulat, {\"Keputusan?\"} khusus cabang, serta subgraph/classDef untuk pengelompokan visual, dan selalu kutip label yang berisi spasi atau tanda kurung."
+      },
+      "AudioSpeakCard": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Kartu ringkasan audio dengan tombol putar 1-klik yang membacakan teks menggunakan engine TTS Indonesia 100% lokal/offline."
+      },
+      "InteractiveQuiz": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                },
+                "answerIndex": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "answer": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "explanation": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "question",
+                "options"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "title",
+          "questions"
+        ],
+        "additionalProperties": false,
+        "description": "Kuis pilihan ganda interaktif dengan penilaian skor otomatis dan penjelasan langsung per soal. options berupa array string biasa (mis. [\"Opsi A\", \"Opsi B\", \"Opsi C\"])."
+      },
+      "KanbanBoard": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "title",
+          "columns"
+        ],
+        "additionalProperties": false,
+        "description": "Papan Kanban interaktif untuk rencana belajar, roadmap proyek, atau manajemen tugas; pengguna dapat memindahkan kartu antar kolom dan menambah item baru."
+      }
+    },
+    "actions": {
+      "Speak": {
+        "description": "Membacakan teks secara langsung memakai Neural TTS Indonesia 100% lokal.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "SaveMemory": {
+        "description": "Menyimpan fakta atau preferensi penting ke Memori Lokal SQLite lintas-percakapan.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "profil",
+                "preferensi",
+                "proyek",
+                "fakta"
+              ]
+            }
+          },
+          "required": [
+            "content"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "OpenPodcast": {
+        "description": "Membuka Studio Podcast 2 Host lokal untuk membahas topik atau percakapan aktif.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "CopyText": {
+        "description": "Menyalin teks atau potongan kode ke clipboard perangkat pengguna.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "PinMiniApp": {
+        "description": "Menyimpan aplikasi mini Generative UI aktif ke Rak Mini-App Lokal (SQLite).",
+        "params": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "ExportReport": {
+        "description": "Mengunduh ringkasan atau laporan sebagai file Markdown (.md) lokal.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "markdown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "markdown"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "id": "litert-studio-openui",
+  "promptOptions": {
+    "bindings": true,
+    "toolCalls": true,
+    "builtinFunctions": true,
+    "inlineMode": true,
+    "editMode": true,
+    "tools": [
+      {
+        "name": "calculate",
+        "description": "Menghitung ekspresi matematika, bunga majemuk, dan fungsi ilmiah secara live lokal.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "expression": {
+              "type": "string",
+              "description": "Ekspresi matematika, mis. '10000000 * pow(1.08, 10)'"
+            }
+          },
+          "required": [
+            "expression"
+          ]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "expression": {
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            },
+            "result": {
+              "type": "number"
+            },
+            "formatted": {
+              "type": "string"
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "analyze_dataset",
+        "description": "Menganalisis dataset CSV/Excel/JSON lokal untuk jumlah baris, kolom, statistik numerik, dan agregasi grup.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentName": {
+              "type": "string",
+              "description": "Nama dokumen CSV/Excel/JSON di Knowledge Base"
+            },
+            "rawData": {
+              "type": "string",
+              "description": "Teks CSV/JSON langsung"
+            },
+            "groupBy": {
+              "type": "string",
+              "description": "Nama kolom opsional untuk agregasi grup"
+            }
+          }
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "rowCount": {
+              "type": "number"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "numericStats": {
+              "type": "object"
+            },
+            "sampleRows": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "search_knowledge",
+        "description": "Mencari informasi secara live di dokumen RAG lokal (PDF/Word/Excel/Markdown) tersimpan.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Kata kunci pencarian dokumen lokal"
+            },
+            "limit": {
+              "type": "number",
+              "description": "Jumlah hasil maksimal (1-8)"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "hits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "docName": {
+                    "type": "string"
+                  },
+                  "snippet": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "inspect_workspace",
+        "description": "Melihat daftar folder atau membaca file sumber di workspace lokal.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "read"
+              ]
+            },
+            "targetPath": {
+              "type": "string",
+              "description": "Path relatif workspace, mis. 'src/components'"
+            }
+          },
+          "required": [
+            "action",
+            "targetPath"
+          ]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "content": {
+              "type": "string"
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "search_workspace",
+        "description": "Mencari simbol atau teks kode di seluruh file sumber workspace lokal.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Kata kunci kode yang dicari"
+            },
+            "subDir": {
+              "type": "string",
+              "description": "Folder awal opsional, mis. 'src'"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "matches": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "run_local_js",
+        "description": "Menjalankan kode JavaScript murni di sandbox lokal aman untuk simulasi data/algoritma.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "Kode JS murni"
+            }
+          },
+          "required": [
+            "code"
+          ]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "result": {},
+            "logs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "get_local_datetime",
+        "description": "Mendapatkan tanggal, jam, dan zona waktu lokal komputer saat ini.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "formattedId": {
+              "type": "string"
+            },
+            "timezone": {
+              "type": "string"
+            },
+            "iso": {
+              "type": "string"
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "save_memory",
+        "description": "Menyimpan fakta atau preferensi penting ke Memori Lokal SQLite lewat Mutation.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "content": {
+              "type": "string",
+              "description": "Fakta atau preferensi yang ingin diingat"
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "profil",
+                "preferensi",
+                "proyek",
+                "fakta"
+              ]
+            }
+          },
+          "required": [
+            "content"
+          ]
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": false
+        }
+      }
+    ],
+    "additionalRules": [
+      "Jawab dalam bahasa Indonesia kecuali pengguna meminta bahasa lain. Buat UI ringkas dan gunakan hanya komponen yang tersedia.",
+      "Dalam inlineMode, Anda dapat langsung menulis kode OpenUI Lang murni ATAU menggabungkan penjelasan Markdown singkat dengan blok ```openui-lang untuk aplikasi mini/visualisasi interaktif.",
+      "Dalam editMode, saat pengguna meminta revisi terhadap UI OpenUI sebelumnya, cukup keluarkan statement yang berubah agar hemat token dan digabungkan otomatis.",
+      "Manfaatkan Grid([StatCard(...)], columns, 280) untuk ringkasan metrik responsif, MermaidDiagram untuk arsitektur/alur, InteractiveQuiz untuk kuis otomatis, KanbanBoard untuk papan rencana, AudioSpeakCard untuk ringkasan suara lokal, dan $variabel + Query(...) untuk aplikasi mini reaktif live.",
+      "Table selalu memakai dua argumen: Table([\"Kolom 1\", \"Kolom 2\"], [[\"isi 1\", \"isi 2\"]]). Jangan pernah menggabungkan header dan baris dalam satu array tunggal.",
+      "Gunakan aksi kustom @Speak, @SaveMemory, @OpenPodcast, @CopyText, @PinMiniApp, @ExportReport, atau @ToAssistant saat relevan agar tombol langsung interaktif."
+    ],
+    "examples": [
+      "root = Col([Title(\"Energi Terbarukan\", \"lg\"), Grid([StatCard(\"Surya\", \"Rp 1.200/kWh\", \"-18% YoY\", \"positive\"), StatCard(\"Angin\", \"Rp 1.050/kWh\", \"-12% YoY\", \"accent\")], 2, 280), Table([\"Sumber\", \"Keunggulan\"], [[\"Surya\", \"Mudah dipasang\"], [\"Angin\", \"Emisi rendah\"]])])",
+      "root = Col([Title(\"Pilih Rencana Belajar\", \"lg\"), Form([Select($level, [\"Pemula\", \"Menengah\"], \"Tingkat\"), Button(\"Buat Rencana\", @ToAssistant(\"Buatkan rencana belajar untuk saya\"))])])"
+    ],
+    "toolExamples": [
+      "$q = \"ringkasan\"\nresults = Query(\"search_knowledge\", { query: $q, limit: 5 }, { hits: [] })\nroot = Col([Title(\"Pencarian Dokumen RAG Lokal\", \"lg\"), Input($q, \"Cari kata kunci di dokumen lokal...\"), List([\"Hasil live akan tampil saat kata kunci ditemukan.\"])])",
+      "$expr = \"10000000 * pow(1.08, 10)\"\ncalc = Query(\"calculate\", { expression: $expr }, { formatted: \"...\" })\nroot = Col([Title(\"Kalkulator Finansial Live\", \"lg\"), Input($expr, \"Ekspresi matematika\"), StatCard(\"Hasil Perhitungan\", calc.formatted, $expr, \"accent\"), Button(\"Bacakan Hasil\", @Speak(\"Hasil perhitungannya adalah \" + calc.formatted))])"
+    ]
+  }
+}

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Panduan lengkap EduVis On-Device dalam Bahasa Indonesia.">
+    <title>Panduan Indonesia — EduVis On-Device</title>
+    <link rel="stylesheet" href="../styles.css">
+  </head>
+  <body>
+    <div class="docs-shell">
+      <aside class="docs-sidebar">
+        <a class="brand" href="./">EduVis On-Device</a>
+        <p class="brand-note">Dokumentasi Bahasa Indonesia</p>
+        <div class="language-switch"><a class="current" href="./" lang="id">ID</a><a href="../en/" lang="en">EN</a></div>
+        <nav aria-label="Daftar isi">
+          <a href="#ringkasan">Ringkasan</a><a href="#keunggulan-chrome-ai">Keunggulan Chrome AI</a><a href="#fitur">Fitur</a><a href="#arsitektur">Arsitektur</a>
+          <a href="#persyaratan">Persyaratan</a><a href="#mulai">Mulai cepat</a><a href="#konfigurasi">Konfigurasi</a>
+          <a href="#screenshots">Screenshot</a><a href="#tts">TTS lokal</a><a href="#pengembangan">Pengembangan</a><a href="#privasi">Privasi</a>
+          <a href="#troubleshooting">Pemecahan masalah</a><a href="#struktur">Struktur proyek</a><a href="#projects">Proyek pengembang</a>
+        </nav>
+      </aside>
+      <main class="docs-content">
+        <p class="eyebrow">PANDUAN PROYEK</p>
+        <h1>EduVis On-Device</h1>
+        <p class="lead">Workspace AI 100% lokal berbasis Chrome Built-in On-Device AI (Gemini Nano / Gemma 4) dengan Generative UI, Agent Tools, analisis dokumen &amp; gambar multimodal, TTS lokal, berbagi HTTPS LAN + QR Code, serta aplikasi native macOS (<code>EduVis On-Device.app</code>).</p>
+        <p><a href="../">Pilih bahasa dokumentasi</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-#readme">Buka README repository</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-">Repository GitHub</a></p>
+
+        <section id="screenshots">
+          <h2>Screenshot aplikasi</h2>
+          <p>Contoh tampilan workspace dan fitur visual.</p>
+          <div class="screenshot-gallery">
+            <figure><img src="../img/img1.webp" alt="Workspace EduVis On-Device dalam mode gelap" loading="lazy" decoding="async"><figcaption>Workspace chat dalam mode gelap.</figcaption></figure>
+            <figure><img src="../img/img2.webp" alt="Workspace EduVis On-Device dalam mode terang" loading="lazy" decoding="async"><figcaption>Workspace chat dalam mode terang.</figcaption></figure>
+            <figure><img src="../img/img3.webp" alt="Visualisasi flowchart di workspace EduVis" loading="lazy" decoding="async"><figcaption>Hasil visualisasi diagram dan kontrol render.</figcaption></figure>
+            <figure><img src="../img/img4.webp" alt="Workspace EduVis dengan panel tambahan" loading="lazy" decoding="async"><figcaption>Workspace dengan panel dan kontrol tambahan.</figcaption></figure>
+            <figure><img src="../img/img5.webp" alt="Tampilan percakapan pada workspace EduVis" loading="lazy" decoding="async"><figcaption>Contoh tampilan percakapan.</figcaption></figure>
+          </div>
+        </section>
+
+        <section id="ringkasan">
+          <h2>Ringkasan</h2>
+          <p>EduVis On-Device menggabungkan antarmuka Next.js/React dengan <strong>Chrome Built-in On-Device AI</strong> (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>, dan <code>LanguageDetector</code>) yang berjalan langsung di browser Chrome Host. Melalui mekanisme <strong>Chrome Host LAN Relay</strong> (<code>/api/lan-relay</code>) dan proxy <strong>HTTPS LAN</strong> (port <code>3443</code>), klien seperti aplikasi native macOS (<code>EduVis On-Device.app</code>), HP, dan tablet di jaringan Wi-Fi yang sama dapat memakai model on-device dari Chrome Host.</p>
+          <div class="callout"><strong>Catatan Chrome Host:</strong> Aplikasi native macOS (<code>EduVis On-Device.app</code>) memakai <code>WKWebView</code> sehingga membutuhkan tab Chrome Host yang terbuka pada <code>http://127.0.0.1:47831</code> (otomatis dibuka di background saat server mulai/restart).</div>
+          <p>Data thread, dokumen, memori, dan artefak workspace disimpan oleh aplikasi pada mesin yang menjalankan server. Pada konfigurasi lokal, basis data utama berada di <code>.data/litert-openui.db</code>; aplikasi desktop menyimpannya pada direktori data pengguna OS. Lindungi direktori ini seperti data pengguna lainnya.</p>
+        </section>
+
+        <section id="keunggulan-chrome-ai">
+          <h2>Mengapa Backend Chrome On-Device AI?</h2>
+          <p>Selama ini, menjalankan AI lokal sering menuntut kompromi yang melelahkan: pengguna harus memasang runtime terpisah, mengelola dependensi Python atau biner C++, menyiapkan ruang disk puluhan gigabita untuk banyak salinan model, serta menanggung beban konfigurasi setiap kali berpindah perangkat. <strong>EduVis On-Device</strong> membalik pendekatan tersebut dengan menjadikan <strong>Chrome Built-in On-Device AI</strong> sebagai mesin inferensi utama yang hidup langsung di dalam browser yang sudah Anda pakai setiap hari.</p>
+          <p>Secara teknis, backend ini memanfaatkan standar API bawaan Chrome—mulai dari <code>window.LanguageModel</code> (Gemini Nano / Gemma 4), <code>PromptAPIMultimodalInput</code> untuk pembacaan gambar dan dokumen visual, hingga <code>Summarizer</code>, <code>Writer</code>, dan <code>LanguageDetector</code> yang dieksekusi di atas akselerasi WebGPU/NPU/CPU perangkat. Bobot model dikelola langsung oleh komponen internal Chrome (<code>OptGuideOnDeviceModel</code>), lengkap dengan verifikasi otomatis melalui <code>cek-requirement-chrome.html</code> dan <code>ensure_chrome_requirements.sh</code>.</p>
+          <p>Dari sisi argumen arsitektural, memilih backend Chrome On-Device AI memberikan empat keunggulan strategis yang sulit ditandingi oleh backend cloud maupun runtime lokal konvensional:</p>
+          <ul>
+            <li><strong>Kedaulatan data penuh tanpa biaya token:</strong> Seluruh prompt, dokumen sensitif, gambar, dan riwayat percakapan diproses di perangkat atau jaringan Wi-Fi Anda sendiri—tanpa API key berbayar, tanpa kuota bulanan, dan tanpa kebocoran data ke server pihak ketiga.</li>
+            <li><strong>Nol friksi instalasi runtime AI:</strong> Tidak perlu kompilasi server model tambahan untuk memulai; cukup jalankan <code>Start OpenUi-Ondevice.command</code> dan browser Chrome langsung menjadi host inferensi siap pakai.</li>
+            <li><strong>Multimodal dan kesadaran bahasa yang menyatu:</strong> Pemrosesan dokumen lokal, analisis gambar, hingga deteksi bahasa otomatis pasca-dikte bekerja dalam satu ekosistem browser yang kohesif dengan latensi respons yang sangat rendah.</li>
+            <li><strong>Efek pengganda melalui Chrome Host LAN Relay:</strong> Satu Mac dengan Chrome Host dapat membagikan kemampuan AI on-device-nya lewat proxy HTTPS (<code>3443</code>) dan QR Code ke <code>EduVis On-Device.app</code>, HP, maupun tablet di Wi-Fi yang sama—sehingga perangkat klien ringan pun ikut menikmati kecerdasan lokal tanpa harus mengunduh model sendiri.</li>
+          </ul>
+        </section>
+
+        <section id="fitur">
+          <h2>Fitur utama</h2>
+          <h3>Mode kerja</h3>
+          <ul>
+            <li><strong>Chat:</strong> percakapan umum dengan Markdown, renderer visual, lampiran, dan ekspor.</li>
+            <li><strong>GenUI:</strong> keluaran OpenUI untuk kartu, formulir, kuis, dan UI interaktif.</li>
+            <li><strong>Agent:</strong> pemanggilan alat lokal untuk kalkulasi, konversi, dokumen, dan diagnostik.</li>
+            <li><strong>Tim Agen:</strong> alur multi-langkah untuk perencanaan, eksekusi, dan peninjauan hasil.</li>
+          </ul>
+          <h3>Konten, dokumen, dan renderer</h3>
+          <ul>
+            <li>Mermaid, Chart.js, KaTeX, HTML sandbox, SVG, Markdown, dan kode.</li>
+            <li>Ekstraksi dokumen dan pencarian konteks melalui indeks lokal.</li>
+            <li>Pratinjau visual, tabel data aksesibel, ekspor, serta alat bantu perbaikan format.</li>
+          </ul>
+          <h3>Workspace, suara, dan perangkat</h3>
+          <ul>
+            <li>Riwayat thread, folder, pencarian, pin, bookmark, memori, fork, ekspor, serta kontrol ukuran teks percakapan (<code>AA</code>, <code>12 px</code>–<code>22 px</code>).</li>
+            <li>Analisis dokumen (<code>PDF</code>, <code>DOCX</code>, <code>XLSX</code>, <code>CSV</code>, kode) dan gambar multimodal langsung ke Chrome Prompt API (<code>PromptAPIMultimodalInput</code>).</li>
+            <li><strong>Input suara cerdas + auto-submit:</strong> klien browser memakai <code>SpeechRecognition</code> bawaan browser; aplikasi native macOS memakai Apple <code>SFSpeechRecognizer</code> on-device. Hasil dikte otomatis diperiksa dengan <strong>Chrome <code>LanguageDetector</code> API</strong> untuk menyelaraskan toggle <code>ID / EN</code> dan bahasa respons/TTS.</li>
+            <li><strong>Berbagi HTTPS LAN + QR Code 1-klik:</strong> tombol ikon QR Code di toolbar atas dan panel <strong>Kontrol → Server</strong> menampilkan tautan <code>https://&lt;IP-WiFi&gt;:3443</code> lengkap dengan QR Code offline.</li>
+            <li>Sinkronisasi real-time antar tab/perangkat melalui endpoint SSE aplikasi.</li>
+            <li>TTS neural lokal tersedia melalui <code>tts_engine/</code> (<code>tts_server.py</code> + <code>sherpa-onnx</code>) dengan penutup audio halus tanpa noise ekor.</li>
+          </ul>
+        </section>
+
+        <section id="arsitektur">
+          <h2>Arsitektur dan alur data</h2>
+          <ol>
+            <li>Browser, shell Swift/WebKit macOS, atau shell Electron Windows/Linux memuat UI Next.js.</li>
+            <li>UI mengirim permintaan ke route aplikasi Next.js.</li>
+            <li>Route chat meneruskan inferensi ke endpoint LiteRT-LM yang dikonfigurasi, biasanya di loopback.</li>
+            <li>Workspace menyimpan thread dan data lokal melalui modul persistence/SQLite.</li>
+            <li>Endpoint events menyiarkan perubahan sinkronisasi kepada klien yang terhubung.</li>
+            <li>Integrasi pihak ketiga, bila digunakan, mengikuti kebijakan dan jaringan penyedia tersebut.</li>
+          </ol>
+          <p>Mermaid, KaTeX, Chart.js, dan pustaka frontend lain yang dipakai renderer berada di <code>public/vendor/</code>; pemberitahuan lisensi disimpan di <code>public/vendor/licenses/</code>.</p>
+        </section>
+
+        <section id="persyaratan">
+          <h2>Persyaratan</h2>
+          <table>
+            <thead><tr><th>Komponen</th><th>Kapan dibutuhkan</th><th>Catatan</th></tr></thead>
+            <tbody>
+              <tr><td>Node.js dan npm</td><td>Pengembangan/build web</td><td>Gunakan lockfile dengan <code>npm ci</code>.</td></tr>
+              <tr><td>LiteRT-LM</td><td>Inferensi model lokal</td><td>Jalankan server di URL OpenAI-compatible yang tersedia untuk aplikasi.</td></tr>
+              <tr><td>macOS + Xcode CLT</td><td>Build aplikasi native</td><td>Toolchain Swift/SDK harus tersedia.</td></tr>
+              <tr><td>Windows atau Linux</td><td>Build installer Electron</td><td>Build dijalankan pada OS target; pengguna dapat memakai artefak GitHub Actions.</td></tr>
+              <tr><td>Python 3.11</td><td>TTS/ASR lokal</td><td>Setup runtime terisolasi dan model sesuai lisensi.</td></tr>
+              <tr><td>Internet/API key</td><td>Gemini Live dan integrasi cloud tertentu</td><td>Opsional; bukan bagian dari inferensi lokal.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="mulai">
+          <h2>Mulai cepat</h2>
+          <h3>Peluncur 1-Klik macOS (Chrome + HTTPS LAN)</h3>
+          <pre><code>./"Start OpenUi-Ondevice.command"</code></pre>
+          <p>Skrip ini menjalankan server Next.js di <code>http://127.0.0.1:47831</code> beserta proxy HTTPS LAN di port <code>3443</code> (<code>scripts/start_local.py --share --dev --web-only</code>). Pada pemakaian pertama atau saat flag/model Chrome belum siap, <code>scripts/ensure_chrome_requirements.sh</code> otomatis mengaktifkan flag di <code>Local State</code> Chrome dan membuka <code>/cek-requirement-chrome.html?autodownload=1</code> untuk memicu unduhan model.</p>
+          <h3>Menjalankan web app manual</h3>
+          <pre><code>npm ci
+cp .env.example .env.local
+npm run dev</code></pre>
+          <p>Buka URL lokal di Google Chrome yang sudah mengaktifkan flag Built-in AI (<code>/cek-requirement-chrome.html</code> dapat dipakai untuk memeriksa WebGPU, storage, dan status seluruh API).</p>
+          <h3>Helper lokal dan berbagi jaringan</h3>
+          <pre><code>npm run dev:local</code></pre>
+          <p>Perintah ini menjalankan <code>scripts/start_local.py --share</code>. Baca script dan opsi yang tersedia sebelum menggunakannya pada jaringan bersama.</p>
+          <h3>Membangun seluruh aplikasi</h3>
+          <pre><code>npm run build:all</code></pre>
+          <p>Perintah ini membangun web Next.js dan shell native macOS. Packaging DMG saat ini hanya mendukung Mac Apple Silicon. Siapkan Xcode Command Line Tools, Python framework 3.14 di <code>/Library/Frameworks/Python.framework/Versions/3.14</code>, serta Python 3.11 Homebrew di <code>/opt/homebrew/opt/python@3.11/Frameworks/Python.framework/Versions/3.11</code>. Script mengunduh Node.js 24.24.0 dan memverifikasi checksum SHA-256, sehingga akses internet diperlukan.</p>
+          <pre><code>npm ci
+npm run package:macos</code></pre>
+          <p><code>package:macos</code> menjalankan <code>build:all</code> sebelum packaging, jadi tidak perlu menjalankan build tersebut secara terpisah. DMG uji unsigned dan checksum berada di <code>dist/macos/</code>; nama DMG saat ini <code>EduVis-On-Device-1.0.0-macos-arm64-unsigned-test.dmg</code>.</p>
+          <h3>Build desktop Windows</h3>
+          <p>Jalankan pada Windows x64 untuk mencoba atau membuat installer Electron:</p>
+          <pre><code>npm ci
+npm run desktop:dev</code></pre>
+          <p><code>desktop:dev</code> menjalankan UI Electron dengan server Next.js development. Tutup aplikasi development sebelum menjalankan perintah packaging di bawah. <code>desktop:package</code> membangun server standalone lalu membuat installer NSIS x64 di <code>dist/desktop/installers/</code>.</p>
+          <pre><code>npm run desktop:package</code></pre>
+          <h3>Build desktop Linux</h3>
+          <p>Jalankan pada Linux x64; script menghasilkan AppImage dan paket DEB:</p>
+          <pre><code>npm ci
+npm run desktop:package</code></pre>
+          <p>Installer Electron harus dibuat pada OS target. Workflow berjalan otomatis saat push ke <code>main</code> yang mengubah source terkait, atau dapat dijalankan manual. Dari macOS, buka workflow <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-/actions/workflows/desktop-build.yml">Build Windows and Linux desktop apps</a> melalui tab GitHub Actions. Setelah job selesai, unduh artefak Windows/Linux dari halaman run; artefak tersedia selama 30 hari.</p>
+          <p>Untuk distribusi lintas pengguna, build macOS membutuhkan penandatanganan dan notarization sesuai kebutuhan Apple. Build Windows/Linux dan paket macOS merupakan target terpisah.</p>
+          <p>Pada penggunaan pertama, aplikasi menawarkan pemasangan CLI LiteRT-LM setelah konfirmasi. Python 3.10+ dan koneksi ke PyPI diperlukan; CLI dipasang ke virtual environment terisolasi di direktori data aplikasi. Model tidak disertakan atau diunduh. Tambahkan model secara terpisah, lalu gunakan menu <strong>Runtime lokal</strong> untuk memulai atau memulai ulang server.</p>
+          <p>Setup TTS/ASR juga opsional dan meminta konfirmasi sebelum mengunduh dependensi Python. Python 3.11 diperlukan. Source dan model pihak ketiga tidak dikemas atau diunduh aplikasi. Tinjau lisensi upstream, salin aset ke folder yang dibuka melalui <strong>Runtime lokal → Buka folder data TTS/ASR</strong>, lalu pilih <strong>Siapkan TTS/ASR lokal</strong>. Virtual environment TTS disimpan di direktori data pengguna.</p>
+        </section>
+
+        <section id="konfigurasi">
+          <h2>Konfigurasi runtime</h2>
+          <p>Salin template ke <code>.env.local</code>. File ini diabaikan Git dan tidak boleh dipublikasikan.</p>
+          <pre><code>LITERTLM_BASE_URL=http://127.0.0.1:1235/v1
+# Opsional:
+# LITERTLM_MODEL=nama-model
+# LITERTLM_API_KEY=local
+# LITERTLM_EXECUTABLE=/path/ke/litert-lm
+# LITERTLM_STARTUP_TIMEOUT=300</code></pre>
+          <p>Nama variabel dan nilai opsional mengikuti implementasi server/runtime yang sedang dipakai. Jangan menaruh kredensial layanan nyata di source code atau contoh konfigurasi.</p>
+          <h3>Data lokal</h3>
+          <p>Basis data workspace dan indeks runtime berada di direktori data lokal. Buat backup hanya dengan mekanisme yang sesuai, batasi akses file backup, dan jangan commit backup pengguna ke repository.</p>
+        </section>
+
+        <section id="tts">
+          <h2>Menyiapkan TTS/ASR lokal</h2>
+          <pre><code>python3.11 scripts/setup_local_tts.py</code></pre>
+          <p>Script membuat environment terpisah di <code>tts_engine/.venv_tts/</code> untuk pengembangan. Pada aplikasi desktop, environment disimpan di folder data pengguna pada subfolder <code>tts_engine/.venv_tts/</code>. Setup tidak mengunduh source TTS atau bobot model. Source TTS-Indonesia-Gratis dan aset model tidak disertakan di repository ini karena merupakan dependensi pihak ketiga dengan ketentuan penggunaan tersendiri. Ikuti petunjuk di <a href="https://github.com/drat/TTS-Indonesia-Gratis">repository upstream</a>, tempatkan source dan aset yang diperlukan pada folder data TTS desktop, lalu jalankan setup. README upstream menyatakan model tidak boleh digunakan untuk tujuan komersial; tinjau seluruh lisensi sebelum memakai atau mendistribusikan aset. TTS bersifat opsional.</p>
+          <p>Jika TTS gagal, periksa versi Python, instalasi paket, ketersediaan model, port lokal, dan log proses. Jangan menyalin model besar atau output runtime ke GitHub.</p>
+        </section>
+
+        <section id="pengembangan">
+          <h2>Pengembangan dan pengujian</h2>
+          <pre><code>npm test
+npm run lint
+npm run typecheck
+npm run build</code></pre>
+          <p>Untuk perubahan streaming, state, rendering, API, atau alur server, gunakan <code>npm run build:all</code> agar target web dan native ikut diverifikasi. Tes regresi berada di <code>tests/</code>.</p>
+          <p>Perubahan dokumentasi saja tidak memerlukan build aplikasi. Perubahan kode harus mempertahankan format dan pola yang sudah digunakan proyek.</p>
+        </section>
+
+        <section id="privasi">
+          <h2>Privasi, keamanan, dan distribusi</h2>
+          <ul>
+            <li>Jangan commit <code>.env.local</code>, API key, basis data lokal, arsip backup, environment Python, model, atau hasil build.</li>
+            <li>Jangan menganggap layanan cloud bersifat lokal. Tinjau data yang dikirim ke provider sebelum mengaktifkan integrasi.</li>
+            <li>Gunakan berbagi LAN hanya pada jaringan tepercaya. HTTPS dan konfigurasi jaringan menentukan kemampuan perangkat lain mengakses aplikasi.</li>
+            <li>Tinjau semua script pengunduhan dan setup sebelum menjalankannya.</li>
+            <li>Paket macOS unsigned/notarization-free hanya cocok untuk pengujian; distribusi publik memerlukan penandatanganan dan notarization sesuai kebutuhan Apple.</li>
+            <li>Pertahankan pemberitahuan lisensi pada aset vendor dan TTS.</li>
+          </ul>
+          <div class="callout warning"><strong>Lisensi:</strong> lisensi proyek utama perlu ditetapkan oleh pemilik repository. Komponen vendored, model, suara, dan aset pihak ketiga memiliki lisensi terpisah; periksa berkas lisensi terkait sebelum redistribusi.</div>
+        </section>
+
+        <section id="troubleshooting">
+          <h2>Pemecahan masalah</h2>
+          <h3>UI tidak dapat menghubungi LiteRT-LM</h3>
+          <ul><li>Pastikan server model aktif.</li><li>Periksa <code>LITERTLM_BASE_URL</code> dan kecocokan port.</li><li>Periksa log Next.js serta respons API server model.</li></ul>
+          <h3>Renderer visual tidak muncul</h3>
+          <ul><li>Pastikan aset yang diperlukan tersedia di <code>public/vendor/</code>.</li><li>Periksa Console dan Network browser untuk error pemuatan asset.</li><li>Pastikan sumber Mermaid/Chart.js/TeX valid dan tidak terlalu besar.</li></ul>
+          <h3>TTS atau kamera/mikrofon gagal</h3>
+          <ul><li>Periksa permission macOS/browser dan perangkat input/output.</li><li>Pastikan runtime lokal dan model sudah disiapkan.</li><li>Fitur kamera/mikrofon lintas perangkat biasanya memerlukan konteks aman HTTPS.</li></ul>
+          <h3>Build native gagal</h3>
+          <ul><li>Untuk macOS, pasang Xcode Command Line Tools dan pastikan Swift compiler tersedia.</li><li>Build Electron harus berjalan pada Windows atau Linux target; periksa log workflow dan dependensi sistem Linux.</li><li>Ikuti versi toolchain yang disebut script packaging dan jalankan tes/lint/typecheck sebelum mengulang build.</li></ul>
+        </section>
+
+        <section id="struktur">
+          <h2>Struktur repository</h2>
+          <table>
+            <thead><tr><th>Path</th><th>Deskripsi</th></tr></thead>
+            <tbody>
+              <tr><td><code>src/app/</code></td><td>Route UI/API Next.js, metadata, dan stylesheet.</td></tr>
+              <tr><td><code>src/components/</code></td><td>Workspace dan komponen interaktif.</td></tr>
+              <tr><td><code>src/lib/</code></td><td>Helper runtime, persistence, renderer, dan pemrosesan data.</td></tr>
+              <tr><td><code>public/</code></td><td>Aset vendor renderer lokal dan halaman diagnostik <code>cek-requirement-chrome.html</code>.</td></tr>
+              <tr><td><code>desktop/</code></td><td>Main process Electron untuk aplikasi Windows/Linux.</td></tr>
+              <tr><td><code>macos/</code></td><td>Shell Swift, build, dan packaging macOS.</td></tr>
+              <tr><td><code>scripts/</code></td><td>Helper development, backup, dan setup TTS.</td></tr>
+              <tr><td><code>tests/</code></td><td>Suite tes Node.js.</td></tr>
+              <tr><td><code>docs/</code></td><td>Dokumentasi statis Indonesia/English.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="projects">
+          <h2>Proyek lain dari pengembang</h2>
+          <p>Jelajahi aplikasi, eksperimen, dan dokumentasi lain yang dibuat oleh pengembang.</p>
+          <div class="project-grid">
+            <a class="project-card" href="https://subuh-kurniawan.github.io/mac-home-server/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>Home Media Cast Server</h3>
+              <p>Ubah Mac lama menjadi server media rumah dan siaran yang selalu aktif.</p><span class="project-open">Buka proyek ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/EduVis-AI-Galery/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>EduVis AI Gallery</h3>
+              <p>Jelajahi workspace AI on-device, interaksi suara, dan demo SwiftUI native.</p><span class="project-open">Buka proyek ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/On_device_AI/index_jv.html" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Eksperimen browser</span><h3>On-device AI</h3>
+              <p>Eksperimen AI di browser dengan WebLLM, WebGPU, Pyodide, PGlite, dan fitur suara.</p><span class="project-open">Buka proyek ↗</span>
+            </a>
+            <a class="project-card" href="https://github.com/subuh-kurniawan/scrcpy-plus" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">GitHub repository</span><h3>scrcpy-plus</h3>
+              <p>Suite GUI lintas platform untuk scrcpy, ADB, dan alur kerja perangkat Android.</p><span class="project-open">Lihat repository ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/YouTube-Glow-Studio/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>YouTube Glow Studio</h3>
+              <p>Efek ambient lighting dan visual real-time untuk pengalaman menonton YouTube.</p><span class="project-open">Buka proyek ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/EduVis-SmartCast/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Panduan pengguna</span><h3>EduVis SmartCast</h3>
+              <p>Panduan operasional siaran sekolah, jadwal, audio, kiosk, dan perangkat.</p><span class="project-open">Buka panduan ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/Ultimate-Network-Tool/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>Ultimate Network Tool</h3>
+              <p>Toolkit Python lintas platform untuk pemetaan jaringan dan diagnostik.</p><span class="project-open">Buka proyek ↗</span>
+            </a>
+            <a class="project-card" href="https://github.com/subuh-kurniawan/litert-lm-WebAssembly" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">GitHub repository</span><h3>Gemma 4 Web Chat</h3>
+              <p>Jalankan model Gemma 4 di browser menggunakan MediaPipe dan WebAssembly.</p><span class="project-open">Lihat repository ↗</span>
+            </a>
+          </div>
+        </section>
+
+        <footer class="docs-footer">EduVis On-Device · Dokumentasi dapat berubah mengikuti source code. Periksa konfigurasi dan lisensi aktual sebelum distribusi.</footer>
+      </main>
+    </div>
+  </body>
+</html>

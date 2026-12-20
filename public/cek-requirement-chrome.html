@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cek Requirement Chrome On-Device AI (On-The-Fly)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17;
+      --card: #121826;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.4rem; margin: 0; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    button.secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      font-size: 0.95rem;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .ok { background: rgba(16,185,129,.15); color: var(--ok); }
+    .warn { background: rgba(245,158,11,.15); color: var(--warn); }
+    .err { background: rgba(239,68,68,.15); color: var(--err); }
+    .detail { font-size: 0.84rem; color: var(--muted); word-break: break-word; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    th { color: var(--muted); font-weight: 600; background: #0f1522; }
+    tr:last-child td { border-bottom: 0; }
+    .progress-wrap {
+      margin-top: 8px;
+      background: #0f172a;
+      border-radius: 6px;
+      height: 8px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+    .flags-box {
+      background: #0f1522;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    code {
+      background: #1e293b;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>⚡ Cek Requirement Chrome On-Device AI (On-The-Fly)</h1>
+        <p class="subtitle">Pemeriksaan langsung di browser untuk standar W3C WebML &amp; Chrome Built-in AI (Gemini Nano / Gemma 4).</p>
+      </div>
+      <div class="actions">
+        <button id="btn-recheck">🔄 Cek Ulang</button>
+        <button id="btn-download-all">⬇️ Unduh Model yang Belum Ada</button>
+        <button id="btn-copy-report" class="secondary">📋 Salin Laporan JSON</button>
+        <button id="btn-back" class="secondary" onclick="location.href='/'">🏠 Kembali ke Beranda</button>
+      </div>
+    </header>
+
+    <div class="grid" id="hw-grid"></div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Built-in AI API (Standar 2026)</th>
+          <th>Objek Global</th>
+          <th>Status Availability</th>
+          <th>Aksi / Catatan</th>
+        </tr>
+      </thead>
+      <tbody id="api-tbody"></tbody>
+    </table>
+
+    <div class="flags-box">
+      <strong>Panduan Cepat Jika Status Masih <code>unavailable</code> / <code>not-found</code>:</strong>
+      <ul>
+        <li>Pastikan halaman dibuka lewat <code>http://127.0.0.1</code> / <code>localhost</code> atau <code>https://</code> ber-sertifikat valid (hindari status <em>Not Secure</em>).</li>
+        <li>Di Chrome 162+ (referensi resmi <code>developer.chrome.com/docs/ai</code>), flag lama <code>*-for-gemini-nano</code> telah diganti/lulus. Flag aktif di <code>chrome://flags</code>: <code>#writer-api</code>, <code>#rewriter-api</code>, <code>#proofreader-api</code>, <code>#prompt-api-sampling-mode</code>, <code>#prompt-api-thinking-mode</code>, <code>#prompt-api-tool-use</code>, dan <code>#gemma4-for-built-in-ai</code>.</li>
+        <li>Pantau progres unduhan dan backend GPU/CPU di <code>chrome://on-device-internals</code> (tab <em>Broker State</em>) dan <code>chrome://components</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const hwGrid = document.getElementById('hw-grid');
+    const apiTbody = document.getElementById('api-tbody');
+    const btnRecheck = document.getElementById('btn-recheck');
+    const btnDownloadAll = document.getElementById('btn-download-all');
+    const btnCopyReport = document.getElementById('btn-copy-report');
+    let lastReport = {};
+    let lastResults = [];
+    let autoDownloadTriggered = false;
+
+    function badge(level, text) {
+      return `<span class="badge ${level}">${text}</span>`;
+    }
+
+    async function checkHardwareAndBrowser() {
+      const cards = [];
+      const ua = navigator.userAgent;
+      const chromeMatch = ua.match(/\bChrome\/(\d+)/i);
+      const chromeVer = chromeMatch ? parseInt(chromeMatch[1], 10) : 0;
+      const isChrome = Boolean(chromeMatch) && !/\b(?:Edg|OPR|Opera)\/\d+/i.test(ua);
+
+      cards.push({
+        title: 'Browser & Secure Context',
+        level: isChrome && chromeVer >= 138 && isSecureContext ? 'ok' : (isChrome && isSecureContext ? 'warn' : 'err'),
+        status: isChrome ? `Chrome ${chromeVer}` : 'Bukan Chrome',
+        detail: `${isSecureContext ? 'Secure Context aktif' : 'Bukan Secure Context (gunakan localhost/HTTPS)'}.<br><span class="mono">${ua}</span>`
+      });
+
+      let storageText = 'Tidak didukung';
+      let storageLevel = 'warn';
+      if (navigator.storage?.estimate) {
+        try {
+          const est = await navigator.storage.estimate();
+          const availGB = ((est.quota || 0) - (est.usage || 0)) / (1024 ** 3);
+          storageLevel = availGB >= 22 ? 'ok' : 'warn';
+          storageText = `Kuota tersedia ~${availGB.toFixed(1)} GB (disarankan >= 22 GB untuk bobot model lokal).`;
+        } catch (e) {
+          storageText = e.message;
+        }
+      }
+      const memGB = navigator.deviceMemory ? `${navigator.deviceMemory} GB (perkiraan browser)` : 'Tidak diekspos browser';
+      cards.push({
+        title: 'Memori & Kuota Storage',
+        level: storageLevel,
+        status: storageLevel === 'ok' ? 'Cukup' : 'Periksa',
+        detail: `RAM (deviceMemory): ${memGB}<br>${storageText}`
+      });
+
+      let gpuLevel = 'err';
+      let gpuStatus = 'Tidak Aktif';
+      let gpuDetail = 'WebGPU tidak tersedia di browser ini.';
+      if ('gpu' in navigator) {
+        try {
+          const adapter = await navigator.gpu.requestAdapter();
+          if (adapter) {
+            gpuLevel = 'ok';
+            gpuStatus = 'Aktif';
+            const info = adapter.info || {};
+            gpuDetail = `Adapter WebGPU siap.${info.vendor ? ` Vendor: ${info.vendor}` : ''}${info.architecture ? ` (${info.architecture})` : ''}`;
+          } else {
+            gpuLevel = 'warn';
+            gpuStatus = 'Fallback CPU';
+            gpuDetail = 'navigator.gpu ada, tetapi requestAdapter() mengembalikan null.';
+          }
+        } catch (e) {
+          gpuLevel = 'warn';
+          gpuStatus = 'Dibatasi';
+          gpuDetail = e.message;
+        }
+      }
+      cards.push({
+        title: 'Akselerasi WebGPU',
+        level: gpuLevel,
+        status: gpuStatus,
+        detail: gpuDetail
+      });
+
+      hwGrid.innerHTML = cards.map(c => `
+        <div class="card">
+          <h2><span>${c.title}</span>${badge(c.level, c.status)}</h2>
+          <div class="detail">${c.detail}</div>
+        </div>
+      `).join('');
+
+      lastReport.environment = cards.map(({ title, status, detail }) => ({ title, status, detail }));
+    }
+
+    async function inspectApi(spec) {
+      const api = spec.getApi();
+      if (!api) {
+        return { ...spec, found: false, state: 'not-found', level: 'err' };
+      }
+      let avail = 'unknown';
+      try {
+        if (typeof api.availability === 'function') {
+          avail = spec.options ? await api.availability(spec.options) : await api.availability();
+          if (String(avail).toLowerCase() === 'unavailable' && spec.options) {
+            const baseAvail = await api.availability();
+            if (String(baseAvail).toLowerCase() !== 'unavailable') {
+              avail = `${baseAvail} (opsi spesifik: unavailable)`;
+            }
+          }
+        } else if (typeof api.capabilities === 'function') {
+          const cap = await api.capabilities();
+          avail = cap?.available ?? 'unknown';
+        }
+      } catch (e) {
+        avail = `error: ${e.message}`;
+      }
+      const norm = String(avail).toLowerCase();
+      let level = 'warn';
+      if (['available', 'readily', 'ready'].includes(norm)) level = 'ok';
+      else if (['unavailable', 'no'].includes(norm) || norm.startsWith('error:')) level = 'err';
+      return { ...spec, api, found: true, state: String(avail), level };
+    }
+
+    async function triggerProvision(index, results) {
+      const item = results[index];
+      if (!item?.api?.create) return;
+      const btn = document.getElementById(`prov-btn-${index}`);
+      const pWrap = document.getElementById(`prov-wrap-${index}`);
+      const pBar = document.getElementById(`prov-bar-${index}`);
+      const note = document.getElementById(`prov-note-${index}`);
+      btn.disabled = true;
+      pWrap.style.display = 'block';
+      note.textContent = 'Memulai inisialisasi / unduhan model...';
+      try {
+        const opts = {
+          ...(item.options || {}),
+          monitor(m) {
+            m.addEventListener('downloadprogress', (e) => {
+              const pct = Math.round((e.loaded || 0) * 100);
+              pBar.style.width = `${pct}%`;
+              note.textContent = `Mengunduh: ${pct}%`;
+            });
+          }
+        };
+        const session = await item.api.create(opts);
+        pBar.style.width = '100%';
+        note.textContent = 'Berhasil! Model siap dipakai.';
+        session?.destroy?.();
+        await runAllChecks();
+      } catch (e) {
+        note.textContent = `Gagal: ${e.message}`;
+        btn.disabled = false;
+      }
+    }
+
+    async function runAllChecks() {
+      btnRecheck.disabled = true;
+      await checkHardwareAndBrowser();
+
+      const specs = [
+        {
+          label: 'Prompt API (Text)',
+          globalName: 'window.LanguageModel',
+          getApi: () => window.LanguageModel || window.ai?.languageModel || window.ai?.assistant,
+          options: { expectedInputs: [{ type: 'text' }] }
+        },
+        {
+          label: 'Prompt API (Multimodal Image)',
+          globalName: 'window.LanguageModel',
+          getApi: () => window.LanguageModel || window.ai?.languageModel,
+          options: { expectedInputs: [{ type: 'text' }, { type: 'image' }] }
+        },
+        {
+          label: 'Summarizer API',
+          globalName: 'window.Summarizer',
+          getApi: () => window.Summarizer || window.ai?.summarizer,
+          options: { type: 'key-points', format: 'markdown', length: 'medium' }
+        },
+        {
+          label: 'Writer API',
+          globalName: 'window.Writer',
+          getApi: () => window.Writer || window.ai?.writer,
+          options: { tone: 'formal', format: 'markdown', length: 'medium' }
+        },
+        {
+          label: 'Rewriter API',
+          globalName: 'window.Rewriter',
+          getApi: () => window.Rewriter || window.ai?.rewriter,
+          options: { tone: 'as-is', format: 'plain-text', length: 'as-is' }
+        },
+        {
+          label: 'Proofreader API',
+          globalName: 'window.Proofreader',
+          getApi: () => window.Proofreader || window.ai?.proofreader,
+          options: null
+        },
+        {
+          label: 'Language Detector API',
+          globalName: 'window.LanguageDetector',
+          getApi: () => window.LanguageDetector || window.ai?.languageDetector,
+          options: null
+        },
+        {
+          label: 'Translator API (en → id)',
+          globalName: 'window.Translator',
+          getApi: () => window.Translator || window.ai?.translator,
+          options: { sourceLanguage: 'en', targetLanguage: 'id' }
+        }
+      ];
+
+      const results = await Promise.all(specs.map(inspectApi));
+      lastResults = results;
+      lastReport.apis = results.map(({ label, globalName, found, state }) => ({ label, globalName, found, state }));
+      lastReport.checkedAt = new Date().toISOString();
+
+      apiTbody.innerHTML = results.map((r, i) => {
+        const canTrigger = r.found && ['downloadable', 'after-download', 'available', 'readily', 'ready'].includes(r.state.toLowerCase());
+        return `
+          <tr>
+            <td><strong>${r.label}</strong></td>
+            <td class="mono">${r.globalName}</td>
+            <td>${badge(r.level, r.state)}</td>
+            <td>
+              ${canTrigger ? `<button id="prov-btn-${i}" class="secondary" data-idx="${i}">⚡ Uji / Unduh Model</button>` : '<span class="detail">Aktifkan flag di chrome://flags</span>'}
+              <div id="prov-wrap-${i}" class="progress-wrap"><div id="prov-bar-${i}" class="progress-bar"></div></div>
+              <div id="prov-note-${i}" class="detail"></div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      results.forEach((_, i) => {
+        const btn = document.getElementById(`prov-btn-${i}`);
+        if (btn) btn.addEventListener('click', () => triggerProvision(i, results));
+      });
+
+      btnRecheck.disabled = false;
+
+      if (!autoDownloadTriggered && new URLSearchParams(location.search).get('autodownload') === '1') {
+        autoDownloadTriggered = true;
+        await downloadMissingModels();
+      }
+    }
+
+    async function downloadMissingModels() {
+      btnDownloadAll.disabled = true;
+      const targets = lastResults
+        .map((r, i) => ({ r, i }))
+        .filter(({ r }) => r.found && ['downloadable', 'after-download'].includes(r.state.toLowerCase()));
+      for (const { i } of targets) {
+        await triggerProvision(i, lastResults);
+      }
+      btnDownloadAll.disabled = false;
+    }
+
+    btnDownloadAll.addEventListener('click', downloadMissingModels);
+    btnRecheck.addEventListener('click', runAllChecks);
+    btnCopyReport.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(JSON.stringify(lastReport, null, 2));
+      const orig = btnCopyReport.textContent;
+      btnCopyReport.textContent = '✅ Tersalin!';
+      setTimeout(() => { btnCopyReport.textContent = orig; }, 1500);
+    });
+
+    runAllChecks();
+  </script>
+</body>
+</html>

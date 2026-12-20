@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Complete EduVis On-Device documentation in English.">
+    <title>English Guide — EduVis On-Device</title>
+    <link rel="stylesheet" href="../styles.css">
+  </head>
+  <body>
+    <div class="docs-shell">
+      <aside class="docs-sidebar">
+        <a class="brand" href="./">EduVis On-Device</a>
+        <p class="brand-note">English documentation</p>
+        <div class="language-switch"><a href="../id/" lang="id">ID</a><a class="current" href="./" lang="en">EN</a></div>
+        <nav aria-label="Table of contents">
+          <a href="#overview">Overview</a><a href="#why-chrome-ai">Why Chrome AI</a><a href="#features">Features</a><a href="#architecture">Architecture</a>
+          <a href="#requirements">Requirements</a><a href="#quickstart">Quick start</a><a href="#configuration">Configuration</a>
+          <a href="#screenshots">Screenshots</a><a href="#tts">Local TTS</a><a href="#development">Development</a><a href="#privacy">Privacy</a>
+          <a href="#troubleshooting">Troubleshooting</a><a href="#structure">Project structure</a><a href="#projects">More projects</a>
+        </nav>
+      </aside>
+      <main class="docs-content">
+        <p class="eyebrow">PROJECT GUIDE</p>
+        <h1>EduVis On-Device</h1>
+        <p class="lead">A 100% local AI workspace powered by Chrome Built-in On-Device AI (Gemini Nano / Gemma 4) with Generative UI, agent tools, multimodal document &amp; image analysis, local neural TTS, HTTPS LAN + QR Code sharing, and a native macOS app (<code>EduVis On-Device.app</code>).</p>
+        <p><a href="../">Choose documentation language</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-#readme">Open repository README</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-">GitHub repository</a></p>
+
+        <section id="screenshots">
+          <h2>Application screenshots</h2>
+          <p>Examples of the workspace and visual features.</p>
+          <div class="screenshot-gallery">
+            <figure><img src="../img/img1.webp" alt="EduVis On-Device workspace in dark mode" loading="lazy" decoding="async"><figcaption>Chat workspace in dark mode.</figcaption></figure>
+            <figure><img src="../img/img2.webp" alt="EduVis On-Device workspace in light mode" loading="lazy" decoding="async"><figcaption>Chat workspace in light mode.</figcaption></figure>
+            <figure><img src="../img/img3.webp" alt="Flowchart visualization in the EduVis workspace" loading="lazy" decoding="async"><figcaption>Diagram visualization with rendering controls.</figcaption></figure>
+            <figure><img src="../img/img4.webp" alt="EduVis workspace with additional panels" loading="lazy" decoding="async"><figcaption>Workspace with additional panels and controls.</figcaption></figure>
+            <figure><img src="../img/img5.webp" alt="Conversation view in the EduVis workspace" loading="lazy" decoding="async"><figcaption>Example conversation view.</figcaption></figure>
+          </div>
+        </section>
+
+        <section id="overview">
+          <h2>Overview</h2>
+          <p>EduVis On-Device combines a Next.js/React interface with <strong>Chrome Built-in On-Device AI</strong> (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>, and <code>LanguageDetector</code>) running directly in the Chrome Host browser. Using the <strong>Chrome Host LAN Relay</strong> (<code>/api/lan-relay</code>) and the <strong>HTTPS LAN</strong> proxy (port <code>3443</code>), clients such as the native macOS app (<code>EduVis On-Device.app</code>), phones, and tablets on the same Wi-Fi can share Chrome Host's on-device models.</p>
+          <div class="callout"><strong>Chrome Host note:</strong> The native macOS app (<code>EduVis On-Device.app</code>) uses <code>WKWebView</code>, so it relies on a Chrome Host tab open at <code>http://127.0.0.1:47831</code> (automatically launched in the background whenever the server starts or restarts).</div>
+          <p>Threads, documents, memories, and workspace artifacts are stored by the application on the machine running the server. In a local setup, the main database is at <code>.data/litert-openui.db</code>; desktop apps store it in the OS user-data directory. Protect this directory as user data.</p>
+        </section>
+
+        <section id="why-chrome-ai">
+          <h2>Why the Chrome On-Device AI Backend?</h2>
+          <p>For years, running AI locally meant accepting heavy operational friction: installing separate model servers, wrestling with Python or native C++ toolchains, and duplicating multi-gigabyte weights across tools. <strong>EduVis On-Device</strong> takes a fundamentally cleaner path by placing <strong>Chrome Built-in On-Device AI</strong> at the center of the architecture—turning the browser itself into a private, zero-setup inference engine.</p>
+          <p>Under the hood, the workspace orchestrates Chrome's native AI APIs—<code>window.LanguageModel</code> (Gemini Nano / Gemma 4), <code>PromptAPIMultimodalInput</code> for direct image and visual-document understanding, alongside <code>Summarizer</code>, <code>Writer</code>, and <code>LanguageDetector</code>—accelerated directly by the host's WebGPU, NPU, or CPU. Model weights and updates are managed natively by Chrome (<code>OptGuideOnDeviceModel</code>), paired with instant diagnostics in <code>cek-requirement-chrome.html</code> and automated flag provisioning via <code>ensure_chrome_requirements.sh</code>.</p>
+          <p>Architecturally, standardizing on Chrome On-Device AI delivers four decisive advantages over both cloud APIs and standalone local runtimes:</p>
+          <ul>
+            <li><strong>Complete data sovereignty at zero token cost:</strong> Prompts, sensitive documents, images, and conversation history stay strictly on your device and trusted local network—eliminating API bills, rate limits, and third-party data exposure.</li>
+            <li><strong>Zero extra AI runtime overhead:</strong> There is no external LLM daemon to compile or maintain; launching <code>Start OpenUi-Ondevice.command</code> immediately turns Chrome into a ready-to-serve inference host.</li>
+            <li><strong>Cohesive multimodal and language intelligence:</strong> Document profiling, image analysis, voice dictation, and post-speech language alignment (<code>LanguageDetector</code>) operate together inside one unified low-latency pipeline.</li>
+            <li><strong>One host, many devices via LAN Relay:</strong> Through the HTTPS LAN proxy (port <code>3443</code>) and 1-click QR Code, a single Mac running Chrome Host transparently powers <code>EduVis On-Device.app</code>, phones, and tablets on the same Wi-Fi—giving lightweight client devices full on-device AI access without downloading models locally.</li>
+          </ul>
+        </section>
+
+        <section id="features">
+          <h2>Features</h2>
+          <h3>Work modes</h3>
+          <ul>
+            <li><strong>Chat:</strong> general conversation with Markdown, visual renderers, attachments, and export.</li>
+            <li><strong>GenUI:</strong> OpenUI output for cards, forms, quizzes, and interactive interfaces.</li>
+            <li><strong>Agent:</strong> local tool calls for calculations, conversions, documents, and diagnostics.</li>
+            <li><strong>Agent Council:</strong> a multi-step planner, executor, and reviewer workflow.</li>
+          </ul>
+          <h3>Content, documents, and rendering</h3>
+          <ul>
+            <li>Mermaid, Chart.js, KaTeX, sandboxed HTML, SVG, Markdown, and code.</li>
+            <li>Document extraction and contextual search through a local index.</li>
+            <li>Visual previews, accessible data tables, exports, and format-repair helpers.</li>
+          </ul>
+          <h3>Workspace, voice, and devices</h3>
+          <ul>
+            <li>Thread history, folders, search, pinning, bookmarks, memories, forks, exports, and a conversation font-size control (<code>AA</code>, <code>12 px</code>–<code>22 px</code>).</li>
+            <li>Multimodal document (<code>PDF</code>, <code>DOCX</code>, <code>XLSX</code>, <code>CSV</code>, code) and image analysis passed directly to Chrome's Prompt API (<code>PromptAPIMultimodalInput</code>).</li>
+            <li><strong>Smart voice input + auto-submit:</strong> browser clients use built-in <code>SpeechRecognition</code>; the native macOS app uses on-device Apple <code>SFSpeechRecognizer</code>. Transcripts are checked with <strong>Chrome <code>LanguageDetector</code> API</strong> to automatically align the <code>ID / EN</code> toggle and response/TTS language.</li>
+            <li><strong>1-click HTTPS LAN + QR Code sharing:</strong> the QR Code toolbar button and <strong>Controls → Server</strong> panel display <code>https://&lt;LAN-IP&gt;:3443</code> with a scannable offline QR Code.</li>
+            <li>Real-time synchronization across connected tabs/devices using the app's SSE endpoint.</li>
+            <li>Local neural TTS is available via <code>tts_engine/</code> (<code>tts_server.py</code> + <code>sherpa-onnx</code>) with clean cosine fade-out and zero-padded silence tailing.</li>
+          </ul>
+        </section>
+
+        <section id="architecture">
+          <h2>Architecture and data flow</h2>
+          <ol>
+            <li>The browser, Swift/WebKit macOS shell, or Windows/Linux Electron shell loads the Next.js UI.</li>
+            <li>The UI sends requests to Next.js application routes.</li>
+            <li>The chat route forwards inference to the configured LiteRT-LM endpoint, usually on loopback.</li>
+            <li>The workspace persists threads and local data through its persistence/SQLite modules.</li>
+            <li>The events endpoint broadcasts synchronization updates to connected clients.</li>
+            <li>When enabled, third-party integrations follow their providers' network and data policies.</li>
+          </ol>
+          <p>Mermaid, KaTeX, Chart.js, and other frontend assets used by the renderer are stored in <code>public/vendor/</code>; license notices are in <code>public/vendor/licenses/</code>.</p>
+        </section>
+
+        <section id="requirements">
+          <h2>Requirements</h2>
+          <table>
+            <thead><tr><th>Component</th><th>Required for</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Node.js and npm</td><td>Web development/build</td><td>Use the lockfile with <code>npm ci</code>.</td></tr>
+              <tr><td>LiteRT-LM</td><td>Local model inference</td><td>Run an OpenAI-compatible server reachable by the app.</td></tr>
+              <tr><td>macOS + Xcode CLT</td><td>Native app build</td><td>Swift compiler and SDK must be available.</td></tr>
+              <tr><td>Windows or Linux</td><td>Electron installer build</td><td>Build on the target OS; users can download GitHub Actions artifacts.</td></tr>
+              <tr><td>Python 3.11</td><td>Local TTS/ASR</td><td>Set up an isolated runtime and properly licensed models.</td></tr>
+              <tr><td>Internet/API key</td><td>Gemini Live and some cloud integrations</td><td>Optional; not part of local inference.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="quickstart">
+          <h2>Quick start</h2>
+          <h3>macOS 1-Click Launcher (Chrome + HTTPS LAN)</h3>
+          <pre><code>./"Start OpenUi-Ondevice.command"</code></pre>
+          <p>Starts the Next.js server on <code>http://127.0.0.1:47831</code> with the HTTPS LAN proxy on port <code>3443</code> (<code>scripts/start_local.py --share --dev --web-only</code>). On first run or when Chrome flags/weights are missing, <code>scripts/ensure_chrome_requirements.sh</code> enables the required flags in Chrome's <code>Local State</code> and opens <code>/cek-requirement-chrome.html?autodownload=1</code> to trigger model download.</p>
+          <h3>Run the web app manually</h3>
+          <pre><code>npm ci
+cp .env.example .env.local
+npm run dev</code></pre>
+          <p>Open the local URL in Google Chrome with Built-in AI flags enabled (visit <code>/cek-requirement-chrome.html</code> to inspect WebGPU, storage quota, and API availability).</p>
+          <h3>Local helper and network sharing</h3>
+          <pre><code>npm run dev:local</code></pre>
+          <p>This runs <code>scripts/start_local.py --share</code>. Read the script and its options before using it on a shared network.</p>
+          <h3>Build the full application</h3>
+          <pre><code>npm run build:all</code></pre>
+          <p>This builds the Next.js web app and the native macOS shell. DMG packaging currently supports Apple Silicon Macs only. Install Xcode Command Line Tools, Python framework 3.14 at <code>/Library/Frameworks/Python.framework/Versions/3.14</code>, and Python 3.11 from Homebrew at <code>/opt/homebrew/opt/python@3.11/Frameworks/Python.framework/Versions/3.11</code>. The script downloads Node.js 24.24.0 and verifies its SHA-256 checksum, so internet access is required.</p>
+          <pre><code>npm ci
+npm run package:macos</code></pre>
+          <p><code>package:macos</code> runs <code>build:all</code> before packaging, so you do not need to run that build separately. The unsigned test DMG and checksum are written to <code>dist/macos/</code>; the current DMG name is <code>EduVis-On-Device-1.0.0-macos-arm64-unsigned-test.dmg</code>.</p>
+          <h3>Build the Windows desktop app</h3>
+          <p>Run on Windows x64 to test or package the Electron app:</p>
+          <pre><code>npm ci
+npm run desktop:dev</code></pre>
+          <p><code>desktop:dev</code> runs the Electron UI with the Next.js development server. Close the development app before running the packaging command below. <code>desktop:package</code> builds the standalone server and creates an x64 NSIS installer in <code>dist/desktop/installers/</code>.</p>
+          <pre><code>npm run desktop:package</code></pre>
+          <h3>Build the Linux desktop app</h3>
+          <p>Run on Linux x64; the script creates an AppImage and a DEB package:</p>
+          <pre><code>npm ci
+npm run desktop:package</code></pre>
+          <p>Electron installers must be built on the target OS. The workflow runs automatically on pushes to <code>main</code> that change relevant source files, or can be started manually. From macOS, open <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-/actions/workflows/desktop-build.yml">Build Windows and Linux desktop apps</a> from the GitHub Actions tab. When the jobs finish, download the Windows/Linux artifacts from the run page; artifacts are retained for 30 days.</p>
+          <p>Public macOS distribution may require Apple signing and notarization. Windows/Linux packages and the macOS package are separate build targets.</p>
+          <p>On first launch, the app offers to install the LiteRT-LM CLI after confirmation. Python 3.10+ and a connection to PyPI are required; the CLI is installed in an isolated virtual environment in the app data directory. Models are neither bundled nor downloaded. Add a model separately, then use the <strong>Local runtime</strong> menu to start or restart the server.</p>
+          <p>TTS/ASR setup is also optional and asks for confirmation before installing Python dependencies. Python 3.11 is required. Third-party source and model assets are not bundled or downloaded. Review upstream licenses, use the folder action in the <strong>Runtime lokal</strong> menu to open the data directory, then select the TTS/ASR setup action. Its virtual environment is stored in the user data directory.</p>
+        </section>
+
+        <section id="configuration">
+          <h2>Runtime configuration</h2>
+          <p>Copy the template to <code>.env.local</code>. This file is ignored by Git and must not be published.</p>
+          <pre><code>LITERTLM_BASE_URL=http://127.0.0.1:1235/v1
+# Optional:
+# LITERTLM_MODEL=model-name
+# LITERTLM_API_KEY=local
+# LITERTLM_EXECUTABLE=/path/to/litert-lm
+# LITERTLM_STARTUP_TIMEOUT=300</code></pre>
+          <p>Variable names and optional values depend on the server/runtime implementation in use. Never put real service credentials in source code or shareable configuration examples.</p>
+          <h3>Local data</h3>
+          <p>The workspace database and runtime index live in the local data directory. Use an appropriate backup method, restrict access to backup files, and do not commit user backups to the repository.</p>
+        </section>
+
+        <section id="tts">
+          <h2>Set up local TTS/ASR</h2>
+          <pre><code>python3.11 scripts/setup_local_tts.py</code></pre>
+          <p>For development, the script creates an isolated environment at <code>tts_engine/.venv_tts/</code>. In the desktop app, it is stored in the user data directory under <code>tts_engine/.venv_tts/</code>. Setup does not download TTS source code or model weights. TTS-Indonesia-Gratis source and model assets are not included in this repository because they are third-party dependencies with their own terms. Follow the <a href="https://github.com/drat/TTS-Indonesia-Gratis">upstream repository instructions</a>, place the required source and assets in the desktop TTS data folder, then run setup. The upstream README states that its model must not be used commercially; review all licenses before using or redistributing these assets. TTS is optional.</p>
+          <p>If TTS fails, check the Python version, package installation, model availability, local port, and process logs. Do not copy large models or runtime output into GitHub.</p>
+        </section>
+
+        <section id="development">
+          <h2>Development and testing</h2>
+          <pre><code>npm test
+npm run lint
+npm run typecheck
+npm run build</code></pre>
+          <p>For changes to streaming, state, rendering, APIs, or server flows, use <code>npm run build:all</code> to verify both web and native targets. Regression tests are in <code>tests/</code>.</p>
+          <p>Documentation-only changes do not require an application build. Code changes should preserve the project's existing conventions and formatting.</p>
+        </section>
+
+        <section id="privacy">
+          <h2>Privacy, security, and distribution</h2>
+          <ul>
+            <li>Do not commit <code>.env.local</code>, API keys, the local database, backup archives, Python environments, models, or build output.</li>
+            <li>Do not treat cloud services as local. Review what data is sent to a provider before enabling an integration.</li>
+            <li>Use LAN sharing only on trusted networks. HTTPS and network configuration determine whether other devices can access the app.</li>
+            <li>Review download and setup scripts before running them.</li>
+            <li>Unsigned or unnotarized macOS packages are for testing; public distribution may require Apple signing and notarization.</li>
+            <li>Preserve vendor and TTS license notices.</li>
+          </ul>
+          <div class="callout warning"><strong>Licensing:</strong> the repository owner should choose a license for the main project. Vendored components, models, voices, and third-party assets have separate licenses; review the applicable files before redistribution.</div>
+        </section>
+
+        <section id="troubleshooting">
+          <h2>Troubleshooting</h2>
+          <h3>The UI cannot reach LiteRT-LM</h3>
+          <ul><li>Verify that the model server is running.</li><li>Check <code>LITERTLM_BASE_URL</code> and the port.</li><li>Inspect the Next.js logs and model server API response.</li></ul>
+          <h3>Visual renderers do not appear</h3>
+          <ul><li>Verify required assets exist in <code>public/vendor/</code>.</li><li>Check browser Console and Network for asset-loading errors.</li><li>Ensure Mermaid/Chart.js/TeX input is valid and not excessively large.</li></ul>
+          <h3>TTS or camera/microphone fails</h3>
+          <ul><li>Check macOS/browser permissions and input/output devices.</li><li>Make sure the local runtime and models are installed.</li><li>Camera/microphone access across devices generally requires a secure HTTPS context.</li></ul>
+          <h3>Native build fails</h3>
+          <ul><li>For macOS, install Xcode Command Line Tools and verify the Swift compiler is available.</li><li>Build Electron packages on the target Windows or Linux runner; inspect workflow logs and Linux system dependencies.</li><li>Follow the toolchain versions reported by the packaging scripts and run tests/lint/type checks before retrying.</li></ul>
+        </section>
+
+        <section id="structure">
+          <h2>Repository structure</h2>
+          <table>
+            <thead><tr><th>Path</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>src/app/</code></td><td>Next.js UI/API routes, metadata, and stylesheets.</td></tr>
+              <tr><td><code>src/components/</code></td><td>Workspace and interactive components.</td></tr>
+              <tr><td><code>src/lib/</code></td><td>Runtime helpers, persistence, renderers, and data processing.</td></tr>
+              <tr><td><code>public/</code></td><td>Local renderer assets and the <code>cek-requirement-chrome.html</code> diagnostic page.</td></tr>
+              <tr><td><code>desktop/</code></td><td>Electron main process for Windows/Linux desktop apps.</td></tr>
+              <tr><td><code>macos/</code></td><td>Swift shell, build, and macOS packaging.</td></tr>
+              <tr><td><code>scripts/</code></td><td>Development, backup, and TTS setup helpers.</td></tr>
+              <tr><td><code>tests/</code></td><td>Node.js test suite.</td></tr>
+              <tr><td><code>docs/</code></td><td>Static Indonesian/English documentation.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="projects">
+          <h2>More projects by the developer</h2>
+          <p>Explore other applications, experiments, and documentation created by the developer.</p>
+          <div class="project-grid">
+            <a class="project-card" href="https://subuh-kurniawan.github.io/mac-home-server/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>Home Media Cast Server</h3>
+              <p>Turn an older Mac into an always-on home media and casting server.</p><span class="project-open">Open project ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/EduVis-AI-Galery/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>EduVis AI Gallery</h3>
+              <p>Explore on-device AI workspaces, voice interaction, and native SwiftUI demos.</p><span class="project-open">Open project ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/On_device_AI/index_jv.html" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Browser experiment</span><h3>On-device AI</h3>
+              <p>Browser-based AI experiments with WebLLM, WebGPU, Pyodide, PGlite, and speech features.</p><span class="project-open">Open project ↗</span>
+            </a>
+            <a class="project-card" href="https://github.com/subuh-kurniawan/scrcpy-plus" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">GitHub repository</span><h3>scrcpy-plus</h3>
+              <p>A cross-platform GUI suite for scrcpy, ADB, and Android device workflows.</p><span class="project-open">View repository ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/YouTube-Glow-Studio/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>YouTube Glow Studio</h3>
+              <p>Real-time ambient lighting and visual effects for watching YouTube.</p><span class="project-open">Open project ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/EduVis-SmartCast/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">User guide</span><h3>EduVis SmartCast</h3>
+              <p>A guide to school broadcasting operations, schedules, audio, kiosks, and devices.</p><span class="project-open">Open guide ↗</span>
+            </a>
+            <a class="project-card" href="https://subuh-kurniawan.github.io/Ultimate-Network-Tool/" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">Live project</span><h3>Ultimate Network Tool</h3>
+              <p>A cross-platform Python toolkit for network mapping and diagnostics.</p><span class="project-open">Open project ↗</span>
+            </a>
+            <a class="project-card" href="https://github.com/subuh-kurniawan/litert-lm-WebAssembly" target="_blank" rel="noopener noreferrer">
+              <span class="project-type">GitHub repository</span><h3>Gemma 4 Web Chat</h3>
+              <p>Run Gemma 4 models in the browser using MediaPipe and WebAssembly.</p><span class="project-open">View repository ↗</span>
+            </a>
+          </div>
+        </section>
+
+        <footer class="docs-footer">EduVis On-Device · Documentation may change with the source code. Verify actual configuration and licenses before distribution.</footer>
+      </main>
+    </div>
+  </body>
+</html>
