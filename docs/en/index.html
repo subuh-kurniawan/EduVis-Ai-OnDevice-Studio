@@ -24,7 +24,7 @@
         <p class="eyebrow">PROJECT GUIDE</p>
         <h1>EduVis On-Device</h1>
         <p class="lead">A 100% local AI workspace powered by Chrome Built-in On-Device AI (Gemini Nano / Gemma 4) with Generative UI, agent tools, multimodal document &amp; image analysis, local neural TTS, HTTPS LAN + QR Code sharing, and a native macOS app (<code>EduVis On-Device.app</code>).</p>
-        <p><a href="../">Choose documentation language</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-#readme">Open repository README</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-">GitHub repository</a></p>
+        <p><a href="../">Choose documentation language</a> · <a href="https://github.com/subuh-kurniawan/EduVis-Ai-OnDevice-Studio#readme">Open repository README</a> · <a href="https://github.com/subuh-kurniawan/EduVis-Ai-OnDevice-Studio">GitHub repository</a></p>
 
         <section id="screenshots">
           <h2>Application screenshots</h2>
@@ -87,12 +87,12 @@
         <section id="architecture">
           <h2>Architecture and data flow</h2>
           <ol>
-            <li>The browser, Swift/WebKit macOS shell, or Windows/Linux Electron shell loads the Next.js UI.</li>
-            <li>The UI sends requests to Next.js application routes.</li>
-            <li>The chat route forwards inference to the configured LiteRT-LM endpoint, usually on loopback.</li>
-            <li>The workspace persists threads and local data through its persistence/SQLite modules.</li>
-            <li>The events endpoint broadcasts synchronization updates to connected clients.</li>
-            <li>When enabled, third-party integrations follow their providers' network and data policies.</li>
+            <li>The Chrome Host browser, native macOS app (<code>EduVis On-Device.app</code>), or LAN mobile browser loads the Next.js UI.</li>
+            <li>On Chrome Host, <code>chromeOnDeviceFetch</code> routes prompts and multimodal attachments directly to Chrome Built-in AI (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>).</li>
+            <li>Clients without Built-in AI (such as macOS <code>WKWebView</code> or mobile browsers) send requests through <code>/api/lan-relay</code>, which the Chrome Host worker fulfills.</li>
+            <li>The workspace persists threads, RAG documents, memories, and artifacts locally in SQLite (<code>.data/litert-openui.db</code>).</li>
+            <li>The SSE endpoint (<code>/api/events</code>) broadcasts real-time synchronization updates across connected tabs and devices.</li>
+            <li>The HTTPS LAN proxy (<code>scripts/start_local.py</code>, port <code>3443</code>) provides a Secure Context so camera, microphone, and Wake Lock work on mobile devices.</li>
           </ol>
           <p>Mermaid, KaTeX, Chart.js, and other frontend assets used by the renderer are stored in <code>public/vendor/</code>; license notices are in <code>public/vendor/licenses/</code>.</p>
         </section>
@@ -102,12 +102,11 @@
           <table>
             <thead><tr><th>Component</th><th>Required for</th><th>Notes</th></tr></thead>
             <tbody>
+              <tr><td>Google Chrome (Dev / Canary / 138+)</td><td>Chrome On-Device AI inference host</td><td>Built-in AI &amp; WebGPU flags are provisioned automatically by <code>Start OpenUi-Ondevice.command</code>.</td></tr>
               <tr><td>Node.js and npm</td><td>Web development/build</td><td>Use the lockfile with <code>npm ci</code>.</td></tr>
-              <tr><td>LiteRT-LM</td><td>Local model inference</td><td>Run an OpenAI-compatible server reachable by the app.</td></tr>
-              <tr><td>macOS + Xcode CLT</td><td>Native app build</td><td>Swift compiler and SDK must be available.</td></tr>
+              <tr><td>macOS + Xcode CLT</td><td>Native app build (<code>EduVis On-Device.app</code>)</td><td>Swift compiler and SDK must be available.</td></tr>
               <tr><td>Windows or Linux</td><td>Electron installer build</td><td>Build on the target OS; users can download GitHub Actions artifacts.</td></tr>
-              <tr><td>Python 3.11</td><td>Local TTS/ASR</td><td>Set up an isolated runtime and properly licensed models.</td></tr>
-              <tr><td>Internet/API key</td><td>Gemini Live and some cloud integrations</td><td>Optional; not part of local inference.</td></tr>
+              <tr><td>Python 3.11</td><td>Local TTS/ASR &amp; HTTPS LAN proxy</td><td>Used by <code>scripts/start_local.py</code> and <code>tts_engine/</code>.</td></tr>
             </tbody>
           </table>
         </section>
@@ -193,8 +192,8 @@ npm run build</code></pre>
 
         <section id="troubleshooting">
           <h2>Troubleshooting</h2>
-          <h3>The UI cannot reach LiteRT-LM</h3>
-          <ul><li>Verify that the model server is running.</li><li>Check <code>LITERTLM_BASE_URL</code> and the port.</li><li>Inspect the Next.js logs and model server API response.</li></ul>
+          <h3>Chrome Built-in AI is unavailable</h3>
+          <ul><li>Launch via <code>Start OpenUi-Ondevice.command</code> to enable flags in <code>Local State</code> and open <code>/cek-requirement-chrome.html</code>.</li><li>Ensure the page is opened over <code>http://127.0.0.1:47831</code>, <code>localhost</code>, or <code>https://&lt;LAN-IP&gt;:3443</code>.</li><li>Inspect model weight download status at <code>chrome://on-device-internals</code>.</li></ul>
           <h3>Visual renderers do not appear</h3>
           <ul><li>Verify required assets exist in <code>public/vendor/</code>.</li><li>Check browser Console and Network for asset-loading errors.</li><li>Ensure Mermaid/Chart.js/TeX input is valid and not excessively large.</li></ul>
           <h3>TTS or camera/microphone fails</h3>

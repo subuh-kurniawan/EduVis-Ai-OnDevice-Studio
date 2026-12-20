@@ -24,7 +24,7 @@
         <p class="eyebrow">PANDUAN PROYEK</p>
         <h1>EduVis On-Device</h1>
         <p class="lead">Workspace AI 100% lokal berbasis Chrome Built-in On-Device AI (Gemini Nano / Gemma 4) dengan Generative UI, Agent Tools, analisis dokumen &amp; gambar multimodal, TTS lokal, berbagi HTTPS LAN + QR Code, serta aplikasi native macOS (<code>EduVis On-Device.app</code>).</p>
-        <p><a href="../">Pilih bahasa dokumentasi</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-#readme">Buka README repository</a> · <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-">Repository GitHub</a></p>
+        <p><a href="../">Pilih bahasa dokumentasi</a> · <a href="https://github.com/subuh-kurniawan/EduVis-Ai-OnDevice-Studio#readme">Buka README repository</a> · <a href="https://github.com/subuh-kurniawan/EduVis-Ai-OnDevice-Studio">Repository GitHub</a></p>
 
         <section id="screenshots">
           <h2>Screenshot aplikasi</h2>
@@ -87,12 +87,12 @@
         <section id="arsitektur">
           <h2>Arsitektur dan alur data</h2>
           <ol>
-            <li>Browser, shell Swift/WebKit macOS, atau shell Electron Windows/Linux memuat UI Next.js.</li>
-            <li>UI mengirim permintaan ke route aplikasi Next.js.</li>
-            <li>Route chat meneruskan inferensi ke endpoint LiteRT-LM yang dikonfigurasi, biasanya di loopback.</li>
-            <li>Workspace menyimpan thread dan data lokal melalui modul persistence/SQLite.</li>
-            <li>Endpoint events menyiarkan perubahan sinkronisasi kepada klien yang terhubung.</li>
-            <li>Integrasi pihak ketiga, bila digunakan, mengikuti kebijakan dan jaringan penyedia tersebut.</li>
+            <li>Browser Chrome Host, aplikasi native macOS (<code>EduVis On-Device.app</code>), atau browser HP/tablet di LAN memuat UI Next.js.</li>
+            <li>Pada Chrome Host, <code>chromeOnDeviceFetch</code> meneruskan prompt dan lampiran multimodal langsung ke Chrome Built-in AI (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>).</li>
+            <li>Klien tanpa Built-in AI (seperti <code>WKWebView</code> macOS atau browser HP) mengirim permintaan lewat <code>/api/lan-relay</code> yang diproses oleh worker Chrome Host.</li>
+            <li>Workspace menyimpan thread, dokumen RAG, memori, dan artefak secara lokal di SQLite (<code>.data/litert-openui.db</code>).</li>
+            <li>Endpoint SSE (<code>/api/events</code>) menyiarkan pembaruan sinkronisasi real-time antar tab dan perangkat.</li>
+            <li>Proxy HTTPS LAN (<code>scripts/start_local.py</code>, port <code>3443</code>) menyediakan Secure Context agar kamera, mikrofon, dan Wake Lock berjalan di perangkat mobile.</li>
           </ol>
           <p>Mermaid, KaTeX, Chart.js, dan pustaka frontend lain yang dipakai renderer berada di <code>public/vendor/</code>; pemberitahuan lisensi disimpan di <code>public/vendor/licenses/</code>.</p>
         </section>
@@ -102,12 +102,11 @@
           <table>
             <thead><tr><th>Komponen</th><th>Kapan dibutuhkan</th><th>Catatan</th></tr></thead>
             <tbody>
+              <tr><td>Google Chrome (Dev / Canary / 138+)</td><td>Host inferensi Chrome On-Device AI</td><td>Flag Built-in AI &amp; WebGPU diaktifkan otomatis oleh <code>Start OpenUi-Ondevice.command</code>.</td></tr>
               <tr><td>Node.js dan npm</td><td>Pengembangan/build web</td><td>Gunakan lockfile dengan <code>npm ci</code>.</td></tr>
-              <tr><td>LiteRT-LM</td><td>Inferensi model lokal</td><td>Jalankan server di URL OpenAI-compatible yang tersedia untuk aplikasi.</td></tr>
-              <tr><td>macOS + Xcode CLT</td><td>Build aplikasi native</td><td>Toolchain Swift/SDK harus tersedia.</td></tr>
+              <tr><td>macOS + Xcode CLT</td><td>Build aplikasi native (<code>EduVis On-Device.app</code>)</td><td>Toolchain Swift/SDK harus tersedia.</td></tr>
               <tr><td>Windows atau Linux</td><td>Build installer Electron</td><td>Build dijalankan pada OS target; pengguna dapat memakai artefak GitHub Actions.</td></tr>
-              <tr><td>Python 3.11</td><td>TTS/ASR lokal</td><td>Setup runtime terisolasi dan model sesuai lisensi.</td></tr>
-              <tr><td>Internet/API key</td><td>Gemini Live dan integrasi cloud tertentu</td><td>Opsional; bukan bagian dari inferensi lokal.</td></tr>
+              <tr><td>Python 3.11</td><td>TTS/ASR lokal &amp; proxy HTTPS LAN</td><td>Digunakan oleh <code>scripts/start_local.py</code> dan <code>tts_engine/</code>.</td></tr>
             </tbody>
           </table>
         </section>
@@ -193,8 +192,8 @@ npm run build</code></pre>
 
         <section id="troubleshooting">
           <h2>Pemecahan masalah</h2>
-          <h3>UI tidak dapat menghubungi LiteRT-LM</h3>
-          <ul><li>Pastikan server model aktif.</li><li>Periksa <code>LITERTLM_BASE_URL</code> dan kecocokan port.</li><li>Periksa log Next.js serta respons API server model.</li></ul>
+          <h3>Chrome Built-in AI tidak terdeteksi / status unavailable</h3>
+          <ul><li>Jalankan lewat <code>Start OpenUi-Ondevice.command</code> agar flag di <code>Local State</code> diaktifkan dan <code>/cek-requirement-chrome.html</code> terbuka.</li><li>Pastikan halaman diakses lewat <code>http://127.0.0.1:47831</code>, <code>localhost</code>, atau <code>https://&lt;IP-LAN&gt;:3443</code>.</li><li>Pantau status pengunduhan bobot model di <code>chrome://on-device-internals</code>.</li></ul>
           <h3>Renderer visual tidak muncul</h3>
           <ul><li>Pastikan aset yang diperlukan tersedia di <code>public/vendor/</code>.</li><li>Periksa Console dan Network browser untuk error pemuatan asset.</li><li>Pastikan sumber Mermaid/Chart.js/TeX valid dan tidak terlalu besar.</li></ul>
           <h3>TTS atau kamera/mikrofon gagal</h3>
