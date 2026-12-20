@@ -1,4 +1,6 @@
 import { buildModelMessages, type IncomingMessage } from "./model-messages";
+import { PERSONA_PRESETS } from "./personas";
+import { allocateSystemPromptBudget, buildCompactOpenUISystemPrompt } from "./prompt-budget";
 import type { AttachmentItem, ChatMode, LiteRTStatus, StreamEvent } from "./types";
 
 interface ChromeAILanguageModelSession {
@@ -235,6 +237,80 @@ function toChromePromptContent(
   return parts.length > 0 ? parts : "";
 }
 
+function detectStrictVisualizationDirective(prompt: string): {
+  wantsChartJs: boolean;
+  wantsMermaid: boolean;
+} {
+  const p = prompt.trim();
+  const wantsChartJs =
+    /\b(chart\.?js|grafik|chart|bar\s+chart|line\s+chart|pie\s+chart|doughnut|diagram\s+batang|diagram\s+garis|diagram\s+lingkaran|visualisasi(?:kan)?\s+(?:ke\s+|dalam\s+)?(?:grafik|chart))\b/i.test(
+      p,
+    );
+  const wantsMermaid =
+    /\b(mermaid|flowchart|diagram\s+alur|sequence\s+diagram|class\s+diagram|er\s+diagram|erd|mindmap|gantt|diagram\s+arsitektur)\b/i.test(
+      p,
+    );
+  return { wantsChartJs, wantsMermaid };
+}
+
+function composeChromeSystemPrompt(options: {
+  mode: ChatMode;
+  customSystemPrompt: string;
+  hasActiveImages: boolean;
+  userPrompt: string;
+}): string {
+  const baseCustom = options.customSystemPrompt.trim() || PERSONA_PRESETS[0]!.systemPrompt;
+  const viz = detectStrictVisualizationDirective(options.userPrompt);
+  const forceChartOverGenui =
+    options.mode === "genui" &&
+    !options.hasActiveImages &&
+    viz.wantsChartJs &&
+    !/\b(dashboard|form|kuis|quiz|flashcard|aplikasi|halaman|openui)\b/i.test(options.userPrompt);
+  const effectivePromptMode: ChatMode = forceChartOverGenui ? "chat" : options.mode;
+
+  let coreSpec = "";
+  if (effectivePromptMode === "genui" && !options.hasActiveImages) {
+    coreSpec = buildCompactOpenUISystemPrompt(false);
+  } else if (options.hasActiveImages) {
+    coreSpec =
+      "Anda menerima input gambar langsung melalui kemampuan multimodal Chrome On-Device AI. Deskripsikan, baca teks (OCR), atau analisis konten visual pada gambar secara akurat menggunakan Markdown yang rapi.";
+  } else {
+    coreSpec =
+      "Gunakan Markdown yang rapi (heading, daftar, tabel, rumus LaTeX `$...$`/`$$...$$`). Untuk visualisasi otomatis di layar pengguna, Anda dapat langsung menulis blok ```mermaid (WAJIB kutip label yang punya spasi/tanda kurung, mis. `subgraph fe[\"Frontend (Klien)\"]`; pakai `([\"Mulai\"])` untuk awal/akhir, `(\"Tahap\")` untuk kartu langkah membulat, `{\"Cek?\"}` HANYA untuk percabangan Ya/Tidak, `[(\"Data\")]` untuk database, `flowchart LR` untuk alur paralel/pipeline atau kelompokkan fase memakai `subgraph` + `classDef` berwarna lembut agar dinamis dan tidak kaku), ```html (halaman interaktif lengkap), ```svg, ```chartjs (JSON konfigurasi Chart.js), atau ```javascript / ```ts / ```python.";
+  }
+
+  const tailParts: string[] = [];
+  if (viz.wantsChartJs || effectivePromptMode !== "genui" || options.hasActiveImages) {
+    if (viz.wantsChartJs) {
+      tailParts.push(
+        `ATURAN KETAT GRAFIK CHART.JS (WAJIB DIPATUHI):
+1. WAJIB gunakan tag pembuka blok kode tepat \`\`\`chartjs (DILARANG KERAS memakai \`\`\`json, \`\`\`js, \`\`\`javascript, atau tabel teks saja).
+2. Isi blok \`\`\`chartjs HANYA berupa JSON murni yang valid: DILARANG komentar //, DILARANG trailing comma, DILARANG fungsi JS, dan DILARANG membungkus dengan \`new Chart(...)\`.
+3. Struktur wajib: {"type":"bar"|"line"|"pie"|"doughnut"|"radar","data":{"labels":["A","B"],"datasets":[{"label":"Seri","data":[10,20]}]}}.
+4. Gunakan hanya angka nyata yang tersedia tanpa mengarang data.`,
+      );
+    } else {
+      tailParts.push(
+        "Jika pengguna meminta grafik atau visualisasi data, keluarkan blok ```chartjs berisi JSON Chart.js yang valid (dengan type dan data) agar dapat dirender otomatis. Gunakan hanya data yang tersedia tanpa mengarang angka.",
+      );
+    }
+  }
+  if (viz.wantsMermaid) {
+    tailParts.push(
+      "ATURAN KETAT DIAGRAM MERMAID: WAJIB gunakan tag pembuka ```mermaid, gunakan ID node ASCII tanpa spasi, dan WAJIB kutip label yang berisi spasi atau tanda kurung (contoh: `fe[\"Frontend (Klien)\"]`).",
+    );
+  }
+
+  return allocateSystemPromptBudget({
+    coreSpec,
+    persona: baseCustom,
+    memory: "",
+    rag: "",
+    tailRules: tailParts.join("\n\n"),
+    maxChars: 5_200,
+  });
+}
+
 function extractTextFromContent(content: unknown): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -355,11 +431,12 @@ export function streamChromeOnDeviceChat(bodyText: string, signal?: AbortSignal)
             throw new Error("Chrome Prompt API (window.LanguageModel) tidak tersedia di browser ini.");
           }
 
-          const systemInstruction = [
-            payload.systemPrompt?.trim() ||
-            "Anda adalah asisten AI lokal yang berjalan 100% di Chrome On-Device AI. Jawab dengan jelas, akurat, dan terstruktur dalam Bahasa Indonesia.",
-            "Jika membuat grafik gunakan blok ```chart (JSON Chart.js), jika membuat diagram gunakan ```mermaid.",
-          ].join("\n\n");
+          const systemInstruction = composeChromeSystemPrompt({
+            mode,
+            customSystemPrompt: payload.systemPrompt || "",
+            hasActiveImages,
+            userPrompt: lastPlainText,
+          });
 
           const expectedInputs = hasActiveImages ? [{ type: "text" }, { type: "image" }] : [{ type: "text" }];
 
