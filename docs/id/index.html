@@ -150,20 +150,20 @@ npm run desktop:dev</code></pre>
 npm run desktop:package</code></pre>
           <p>Installer Electron harus dibuat pada OS target. Workflow berjalan otomatis saat push ke <code>main</code> yang mengubah source terkait, atau dapat dijalankan manual. Dari macOS, buka workflow <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-/actions/workflows/desktop-build.yml">Build Windows and Linux desktop apps</a> melalui tab GitHub Actions. Setelah job selesai, unduh artefak Windows/Linux dari halaman run; artefak tersedia selama 30 hari.</p>
           <p>Untuk distribusi lintas pengguna, build macOS membutuhkan penandatanganan dan notarization sesuai kebutuhan Apple. Build Windows/Linux dan paket macOS merupakan target terpisah.</p>
-          <p>Pada penggunaan pertama, aplikasi menawarkan pemasangan CLI LiteRT-LM setelah konfirmasi. Python 3.10+ dan koneksi ke PyPI diperlukan; CLI dipasang ke virtual environment terisolasi di direktori data aplikasi. Model tidak disertakan atau diunduh. Tambahkan model secara terpisah, lalu gunakan menu <strong>Runtime lokal</strong> untuk memulai atau memulai ulang server.</p>
+          <p>Pada penggunaan pertama melalui <code>Start OpenUi-Ondevice.command</code>, skrip <code>scripts/ensure_chrome_requirements.sh</code> otomatis memeriksa flag Built-in AI di <code>Local State</code> Chrome dan keberadaan bobot model on-device (<code>OptGuideOnDeviceModel</code>). Jika belum siap, halaman <code>/cek-requirement-chrome.html?autodownload=1</code> langsung dibuka untuk mengunduh model secara otomatis.</p>
           <p>Setup TTS/ASR juga opsional dan meminta konfirmasi sebelum mengunduh dependensi Python. Python 3.11 diperlukan. Source dan model pihak ketiga tidak dikemas atau diunduh aplikasi. Tinjau lisensi upstream, salin aset ke folder yang dibuka melalui <strong>Runtime lokal → Buka folder data TTS/ASR</strong>, lalu pilih <strong>Siapkan TTS/ASR lokal</strong>. Virtual environment TTS disimpan di direktori data pengguna.</p>
         </section>
 
         <section id="konfigurasi">
           <h2>Konfigurasi runtime</h2>
-          <p>Salin template ke <code>.env.local</code>. File ini diabaikan Git dan tidak boleh dipublikasikan.</p>
-          <pre><code>LITERTLM_BASE_URL=http://127.0.0.1:1235/v1
-# Opsional:
-# LITERTLM_MODEL=nama-model
-# LITERTLM_API_KEY=local
-# LITERTLM_EXECUTABLE=/path/ke/litert-lm
-# LITERTLM_STARTUP_TIMEOUT=300</code></pre>
-          <p>Nama variabel dan nilai opsional mengikuti implementasi server/runtime yang sedang dipakai. Jangan menaruh kredensial layanan nyata di source code atau contoh konfigurasi.</p>
+          <p>Inferensi utama berjalan langsung melalui <strong>Chrome Built-in On-Device AI</strong> (tanpa API key maupun server LLM eksternal). Untuk menyesuaikan port server lokal, berbagi HTTPS LAN, atau direktori data TTS, Anda dapat menyalin <code>.env.example</code> ke <code>.env.local</code> (diabaikan Git):</p>
+          <pre><code>PORT=47831
+LITERT_LAN_HTTPS_PORT=3443
+LITERT_NETWORK_SHARE=1
+# Opsional (untuk TTS/ASR neural lokal):
+# LITERT_TTS_PORT=18766
+# LITERT_TTS_DATA_DIR=/path/ke/tts_engine</code></pre>
+          <p>Pengaturan flag Chrome Built-in AI dikelola otomatis oleh <code>scripts/ensure_chrome_requirements.sh</code> dan status seluruh API dapat diperiksa kapan saja melalui <code>/cek-requirement-chrome.html</code>.</p>
           <h3>Data lokal</h3>
           <p>Basis data workspace dan indeks runtime berada di direktori data lokal. Buat backup hanya dengan mekanisme yang sesuai, batasi akses file backup, dan jangan commit backup pengguna ke repository.</p>
         </section>

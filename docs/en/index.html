@@ -150,20 +150,20 @@ npm run desktop:dev</code></pre>
 npm run desktop:package</code></pre>
           <p>Electron installers must be built on the target OS. The workflow runs automatically on pushes to <code>main</code> that change relevant source files, or can be started manually. From macOS, open <a href="https://github.com/subuh-kurniawan/Eduvis-LiteRT-Studio-/actions/workflows/desktop-build.yml">Build Windows and Linux desktop apps</a> from the GitHub Actions tab. When the jobs finish, download the Windows/Linux artifacts from the run page; artifacts are retained for 30 days.</p>
           <p>Public macOS distribution may require Apple signing and notarization. Windows/Linux packages and the macOS package are separate build targets.</p>
-          <p>On first launch, the app offers to install the LiteRT-LM CLI after confirmation. Python 3.10+ and a connection to PyPI are required; the CLI is installed in an isolated virtual environment in the app data directory. Models are neither bundled nor downloaded. Add a model separately, then use the <strong>Local runtime</strong> menu to start or restart the server.</p>
+          <p>On first launch via <code>Start OpenUi-Ondevice.command</code>, <code>scripts/ensure_chrome_requirements.sh</code> automatically checks Chrome's <code>Local State</code> Built-in AI flags and on-device model weights (<code>OptGuideOnDeviceModel</code>). If anything is missing, <code>/cek-requirement-chrome.html?autodownload=1</code> opens automatically to trigger model provisioning.</p>
           <p>TTS/ASR setup is also optional and asks for confirmation before installing Python dependencies. Python 3.11 is required. Third-party source and model assets are not bundled or downloaded. Review upstream licenses, use the folder action in the <strong>Runtime lokal</strong> menu to open the data directory, then select the TTS/ASR setup action. Its virtual environment is stored in the user data directory.</p>
         </section>
 
         <section id="configuration">
           <h2>Runtime configuration</h2>
-          <p>Copy the template to <code>.env.local</code>. This file is ignored by Git and must not be published.</p>
-          <pre><code>LITERTLM_BASE_URL=http://127.0.0.1:1235/v1
-# Optional:
-# LITERTLM_MODEL=model-name
-# LITERTLM_API_KEY=local
-# LITERTLM_EXECUTABLE=/path/to/litert-lm
-# LITERTLM_STARTUP_TIMEOUT=300</code></pre>
-          <p>Variable names and optional values depend on the server/runtime implementation in use. Never put real service credentials in source code or shareable configuration examples.</p>
+          <p>Primary inference runs directly inside <strong>Chrome Built-in On-Device AI</strong> (requiring no API key or external LLM daemon). To customize local ports, HTTPS LAN sharing, or the local TTS directory, copy <code>.env.example</code> to <code>.env.local</code> (Git-ignored):</p>
+          <pre><code>PORT=47831
+LITERT_LAN_HTTPS_PORT=3443
+LITERT_NETWORK_SHARE=1
+# Optional (for local neural TTS/ASR):
+# LITERT_TTS_PORT=18766
+# LITERT_TTS_DATA_DIR=/path/to/tts_engine</code></pre>
+          <p>Chrome Built-in AI flags are provisioned automatically by <code>scripts/ensure_chrome_requirements.sh</code>, and all API statuses can be inspected anytime at <code>/cek-requirement-chrome.html</code>.</p>
           <h3>Local data</h3>
           <p>The workspace database and runtime index live in the local data directory. Use an appropriate backup method, restrict access to backup files, and do not commit user backups to the repository.</p>
         </section>
