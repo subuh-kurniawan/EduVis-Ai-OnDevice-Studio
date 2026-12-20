@@ -210,6 +210,43 @@ function repairMissingRoot(source: string): string {
   return trimmed;
 }
 
+/**
+ * When a small on-device model writes `root = Col(gap="12", ...)` with no children array
+ * and defines `kpi_section = Card(...)` below it without wiring them into `root`,
+ * wire the orphaned top-level component symbols into `root`'s children automatically.
+ */
+function repairOrphanedRootChildren(source: string): string {
+  const rootMatch = source.match(/^([ \t]*root\s*=\s*(Col|Row|Grid|Card)\s*\()/m);
+  if (!rootMatch || rootMatch.index === undefined) return source;
+
+  const openParen = rootMatch.index + rootMatch[0].length - 1;
+  const closeParen = findMatchingParen(source, openParen);
+  if (closeParen === -1) return source;
+
+  const rootInner = source.slice(openParen + 1, closeParen).trim();
+  if (rootInner.includes("[") || /children\s*=/.test(rootInner)) {
+    return source;
+  }
+
+  const assignments = [...source.matchAll(/^[ \t]*([a-z_][a-zA-Z0-9_]*)\s*=\s*[A-Z][A-Za-z0-9_]*\s*\(/gm)];
+  const definedVars = assignments
+    .map((m) => m[1]!)
+    .filter((name) => name !== "root");
+  if (definedVars.length === 0) return source;
+
+  // Exclude variables that are already referenced as arguments inside another variable's call
+  const orphaned = definedVars.filter((name) => {
+    const refRegex = new RegExp(`(?<![A-Za-z0-9_.])${name}(?![A-Za-z0-9_])`, "g");
+    const matches = source.match(refRegex);
+    return (matches?.length ?? 0) <= 1;
+  });
+  if (orphaned.length === 0) return source;
+
+  const childrenExpr = `[${orphaned.join(", ")}]`;
+  const newInner = rootInner ? `${childrenExpr}, ${rootInner}` : childrenExpr;
+  return `${source.slice(0, openParen + 1)}${newInner}${source.slice(closeParen)}`;
+}
+
 function transformComponentCalls(
   source: string,
   transformCall: (compName: string, args: string[]) => string[],
@@ -732,7 +769,9 @@ export function validateOpenUISource(
     }
     const streamedCandidate = repairSchemaArgs(
       repairSingleArgTable(
-        repairNamedArgs(repairMissingRoot(repairComponentAliases(preprocessOpenUISource(trimmed)))),
+        repairNamedArgs(
+          repairOrphanedRootChildren(repairMissingRoot(repairComponentAliases(preprocessOpenUISource(trimmed)))),
+        ),
       ),
     );
     if (streamedCandidate !== trimmed) {
@@ -751,7 +790,7 @@ export function validateOpenUISource(
   // Composable repair pipeline
   const s1 = preprocessOpenUISource(trimmed);
   const s2 = repairComponentAliases(s1);
-  const s3 = repairMissingRoot(s2);
+  const s3 = repairOrphanedRootChildren(repairMissingRoot(s2));
   const s4 = repairNamedArgs(s3);
   const s5 = repairSingleArgTable(s4);
   const s6 = repairSchemaArgs(s5);
