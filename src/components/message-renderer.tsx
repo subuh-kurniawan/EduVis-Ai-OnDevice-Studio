@@ -455,7 +455,11 @@ function renderListTree(list: ParsedListNode, keyPrefix: string): ReactNode {
 function classifyCodeBlock(
   langRaw: string,
   code: string,
-): "mermaid" | "html" | "svg" | "chart" | "markdown" | "code" {
+): "mermaid" | "html" | "svg" | "chart" | "markdown" | "math" | "code" {
+  const lang = langRaw.toLowerCase().trim();
+  if (lang === "math" || lang === "latex" || lang === "tex" || lang === "katex") {
+    return "math";
+  }
   return classifyVisualCodeBlock(langRaw, code) ?? "code";
 }
 
@@ -649,6 +653,9 @@ const RichMarkdown = memo(function RichMarkdown({
 
           // Auto-render visual blocks once their fence is closed (or after streaming ends)
           if (block.closed || !isStreaming) {
+            if (kind === "math") {
+              return <MathFormula key={`math-code-${idx}`} tex={block.code} display />;
+            }
             if (kind === "mermaid") {
               return (
                 <MermaidCard

@@ -503,6 +503,8 @@ export function sanitizeMermaidSource(raw: string): string {
     !raw.includes("\n") && raw.includes("\\n") ? raw.replace(/\\n/g, "\n") : raw;
   let normalized = unescaped
     .replace(/\r\n/g, "\n")
+    .replace(/^```(?:mermaid)?\s*\n?/i, "")
+    .replace(/\n?\s*```\s*$/i, "")
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/—/g, "-")
@@ -510,6 +512,12 @@ export function sanitizeMermaidSource(raw: string): string {
 
   // Auto-append TD direction to bare flowchart / graph header
   normalized = normalized.replace(/^(flowchart|graph)[ \t]*\n/i, "$1 TD\n");
+
+  // Quote unquoted edge labels containing parentheses/brackets/colons: -->|Label (x)| -> -->|"Label (x)"|
+  normalized = normalized.replace(
+    /(-->|==>|-\.->|---)\|([^|"\n]*[():\[\]][^|"\n]*)\|/g,
+    (_, arrow: string, label: string) => `${arrow}|"${label.trim()}"|`,
+  );
 
   const isFlowOrGraph = /^(flowchart|graph)\b/i.test(normalized);
   const isGantt = /^gantt\b/i.test(normalized);
@@ -1674,22 +1682,81 @@ export function sanitizeChartJsConfig(
     throw new Error("Konfigurasi Chart.js harus berupa objek JSON.");
   }
 
-  // Wrap top-level { type, labels, datasets } into { type, data: { labels, datasets } }
-  if (!parsed.data && (Array.isArray(parsed.labels) || Array.isArray(parsed.datasets))) {
+  // Unwrap { chart: {...} } or { config: {...} } wrappers emitted by small models
+  if (!("type" in parsed) && !("data" in parsed)) {
+    const inner = (parsed.chart ?? parsed.config) as Record<string, unknown> | undefined;
+    if (inner && typeof inner === "object" && !Array.isArray(inner)) {
+      parsed = inner;
+    }
+  }
+
+  if (!parsed.type && typeof parsed.chartType === "string") {
+    parsed.type = parsed.chartType;
+    delete parsed.chartType;
+  }
+
+  // Normalize flat array data: [{ label/name/x, value/y/count }]
+  if (Array.isArray(parsed.data)) {
+    const rows = parsed.data as Array<Record<string, unknown>>;
+    parsed.data = {
+      labels: rows.map((r, i) => String(r?.label ?? r?.name ?? r?.category ?? r?.x ?? `#${i + 1}`)),
+      datasets: [
+        {
+          label: typeof parsed.title === "string" ? parsed.title : "Data",
+          data: rows.map((r) => Number(r?.value ?? r?.y ?? r?.count ?? r?.total ?? 0)),
+        },
+      ],
+    };
+  }
+
+  // Wrap top-level { type, labels, datasets/series/values } into { type, data: { labels, datasets } }
+  if (!parsed.data && (Array.isArray(parsed.labels) || Array.isArray(parsed.datasets) || Array.isArray(parsed.series))) {
+    const rawDatasets = Array.isArray(parsed.datasets)
+      ? parsed.datasets
+      : Array.isArray(parsed.series)
+        ? parsed.series
+        : Array.isArray(parsed.values)
+          ? [{ label: "Data", data: parsed.values }]
+          : [];
     parsed = {
       ...parsed,
       data: {
         labels: parsed.labels ?? [],
-        datasets: parsed.datasets ?? [],
+        datasets: rawDatasets,
       },
     };
     delete parsed.labels;
     delete parsed.datasets;
+    delete parsed.series;
+    delete parsed.values;
   }
 
-  if (parsed.type === "donut") {
-    parsed.type = "doughnut";
+  if (parsed.data && typeof parsed.data === "object" && !Array.isArray(parsed.data)) {
+    const d = parsed.data as Record<string, unknown>;
+    if (!Array.isArray(d.datasets) && Array.isArray(d.series)) {
+      d.datasets = d.series;
+      delete d.series;
+    }
+    if (Array.isArray(d.datasets)) {
+      d.datasets = (d.datasets as Array<Record<string, unknown>>).map((ds) => {
+        if (!ds || typeof ds !== "object") return ds;
+        const normalizedDs = { ...ds };
+        if (!normalizedDs.label && typeof normalizedDs.name === "string") {
+          normalizedDs.label = normalizedDs.name;
+        }
+        if (!Array.isArray(normalizedDs.data) && Array.isArray(normalizedDs.values)) {
+          normalizedDs.data = normalizedDs.values;
+        }
+        return normalizedDs;
+      });
+    }
   }
+
+  const rawType = typeof parsed.type === "string" ? parsed.type.trim().toLowerCase() : "";
+  if (rawType === "donut") parsed.type = "doughnut";
+  else if (rawType === "column" || rawType === "horizontalbar") parsed.type = "bar";
+  else if (rawType === "area" || rawType === "spline") parsed.type = "line";
+  else if (!rawType && parsed.data && typeof parsed.data === "object") parsed.type = "bar";
 
   if (!("type" in parsed) || !("data" in parsed)) {
     throw new Error("Konfigurasi Chart.js harus memiliki properti 'type' dan 'data'.");
@@ -2456,15 +2523,54 @@ export function MathFormula({ tex, display = false }: { tex: string; display?: b
       }
 
       if (cancelled) return;
+      const normalizeLatexForOnDevice = (rawTex: string): string => {
+        let s = rawTex
+          .trim()
+          .replace(/[“”]/g, '"')
+          .replace(/[‘’]/g, "'")
+          .replace(/×/g, "\\times ")
+          .replace(/÷/g, "\\div ")
+          .replace(/≤/g, "\\le ")
+          .replace(/≥/g, "\\ge ")
+          .replace(/≠/g, "\\ne ")
+          .replace(/±/g, "\\pm ")
+          .replace(/→/g, "\\to ")
+          .replace(/°/g, "^\\circ ")
+          .replace(/²/g, "^2")
+          .replace(/³/g, "^3");
+        let openBraces = 0;
+        for (let i = 0; i < s.length; i++) {
+          if (s[i] === "{" && s[i - 1] !== "\\") openBraces++;
+          else if (s[i] === "}" && s[i - 1] !== "\\") openBraces = Math.max(0, openBraces - 1);
+        }
+        if (openBraces > 0 && openBraces <= 3) {
+          s += "}".repeat(openBraces);
+        }
+        return s;
+      };
+
+      const cleanTex = normalizeLatexForOnDevice(tex);
       try {
-        const rendered = katex.renderToString(tex.trim(), {
-          displayMode: display,
-          throwOnError: true,
-          strict: false,
-          trust: false,
-          maxSize: 20,
-          maxExpand: 500,
-        });
+        let rendered: string;
+        try {
+          rendered = katex.renderToString(cleanTex, {
+            displayMode: display,
+            throwOnError: true,
+            strict: false,
+            trust: false,
+            maxSize: 20,
+            maxExpand: 500,
+          });
+        } catch {
+          rendered = katex.renderToString(cleanTex, {
+            displayMode: display,
+            throwOnError: false,
+            strict: false,
+            trust: false,
+            maxSize: 20,
+            maxExpand: 500,
+          });
+        }
         setRenderState({
           tex,
           display,
