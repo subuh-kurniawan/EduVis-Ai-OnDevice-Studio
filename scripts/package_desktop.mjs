@@ -31,4 +31,6 @@ run(npm, [
   "--",
   "electron-builder",
   isWindows ? "--win" : "--linux",
+  "--publish",
+  "never",
 ]);

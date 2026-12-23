@@ -34,4 +34,6 @@ run(npm, [
   isWindows ? "--win" : "--linux",
   isWindows ? "portable" : "AppImage",
   "--x64",
+  "--publish",
+  "never",
 ]);
