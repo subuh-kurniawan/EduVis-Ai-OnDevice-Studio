@@ -1756,8 +1756,11 @@ final class AppDelegate: NSObject,
                 .appendingPathComponent("Python311.framework/Versions/3.11").path
             let python311Path = "\(python311Home)/bin/python3.11"
             let python314SitePackages = "\(python314Home)/lib/python3.14/site-packages"
+            let ttsDataDir = appSupport.appendingPathComponent("tts_engine", isDirectory: true)
             let python311SitePackages =
-                "\(projectDir)/tts_engine/.venv_tts/lib/python3.11/site-packages"
+                ttsDataDir.appendingPathComponent(".venv_tts/lib/python3.11/site-packages").path
+            let ttsPython = ttsDataDir
+                .appendingPathComponent(".venv_tts/bin/python3").path
             let requiredPaths = [
                 nodePath,
                 litertPath,
@@ -1775,7 +1778,10 @@ final class AppDelegate: NSObject,
             env["LITERT_NEXT_SERVER"] = "\(projectDir)/server.js"
             env["LITERT_DATA_DIR"] = appSupport.path
             env["LITERT_DB_PATH"] = appSupport.appendingPathComponent("litert-openui.db").path
-            env["LITERT_TTS_PYTHON"] = python311Path
+            env["LITERT_TTS_DATA_DIR"] = ttsDataDir.path
+            env["LITERT_TTS_REQUIREMENTS_FILE"] = "\(projectDir)/tts_engine/requirements-live.txt"
+            env["LITERT_TTS_BOOTSTRAP_PYTHON"] = python311Path
+            env["LITERT_TTS_PYTHON"] = ttsPython
             env["LITERT_TTS_PYTHONHOME"] = python311Home
             env["LITERT_TTS_PYTHONPATH"] = python311SitePackages
             env["PYTHONHOME"] = python314Home

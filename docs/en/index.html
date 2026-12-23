@@ -116,7 +116,7 @@
               <tr><td>Node.js and npm</td><td>Web development/build</td><td>Use the lockfile with <code>npm ci</code>.</td></tr>
               <tr><td>macOS 13 Ventura+ + Xcode CLT</td><td>Native/portable macOS build</td><td>Build on the target architecture: Apple Silicon <code>arm64</code> or Intel <code>x64</code>.</td></tr>
               <tr><td>Windows or Linux x64</td><td>Desktop/portable build</td><td>Build on the target OS; installer and portable packages are available.</td></tr>
-              <tr><td>Python 3.11</td><td>Local TTS/ASR &amp; HTTPS LAN proxy</td><td>Used by <code>scripts/start_local.py</code> and <code>tts_engine/</code>.</td></tr>
+              <tr><td>Python 3.11</td><td>Local TTS/ASR development &amp; HTTPS LAN proxy</td><td>The portable macOS package includes a Python bootstrap; user TTS setup runs when Neural TTS is first enabled.</td></tr>
             </tbody>
           </table>
         </section>
@@ -174,8 +174,8 @@ LITERT_NETWORK_SHARE=1
         <section id="tts">
           <h2>Set up local TTS/ASR</h2>
           <pre><code>python3.11 scripts/setup_local_tts.py</code></pre>
-          <p>For development, the script creates an isolated environment at <code>tts_engine/.venv_tts/</code>. In the desktop app, it is stored in the user data directory under <code>tts_engine/.venv_tts/</code>. Setup does not download TTS source code or model weights. TTS-Indonesia-Gratis source and model assets are not included in this repository because they are third-party dependencies with their own terms. Follow the <a href="https://github.com/drat/TTS-Indonesia-Gratis">upstream repository instructions</a>, place the required source and assets in the desktop TTS data folder, then run setup. The upstream README states that its model must not be used commercially; review all licenses before using or redistributing these assets. TTS is optional.</p>
-          <p>If TTS fails, check the Python version, package installation, model availability, local port, and process logs. Do not copy large models or runtime output into GitHub.</p>
+          <p>Neural TTS is optional and does not block the main AI features. In the portable macOS app, click <strong>Enable Neural TTS</strong> in Live mode to start setup on first use. The app asks for consent before downloading about 366 MB of verified VITS/Piper assets and installing Python dependencies that need several GB of disk space. Assets are stored in the user's data directory, not in the app bundle. The Wikidepia VITS model is non-commercial, <a href="https://github.com/drat/TTS-Indonesia-Gratis">TTS-Indonesia-Gratis</a> source is GPL-3.0, and the Piper model is MIT; review their terms before use. The Mengetik presets are not included in the portable setup.</p>
+          <p>For development, run <code>python3.11 scripts/setup_local_tts.py</code>; it downloads pinned source/models and verifies their SHA-256 hashes before creating <code>tts_engine/.venv_tts/</code>. An internet connection is required. If setup fails, check free disk space, connectivity, Python version, app logs, and the local port. Do not commit models or runtime output to GitHub.</p>
         </section>
 
         <section id="development">

@@ -26,7 +26,7 @@ Selama ini, menjalankan AI lokal sering menuntut kompromi yang melelahkan: memas
 - **Analisis File & Gambar Multimodal:** Mendukung dokumen (`PDF`, `DOCX`, `XLSX`, `CSV`, `PPTX`, kode) dengan RAG lokal serta gambar yang dikirim langsung ke Chrome Prompt API.
 - **Input Suara Cerdas + Auto-Submit:** Browser memakai `SpeechRecognition` bawaan; aplikasi native macOS memakai `SFSpeechRecognizer` on-device. Hasil dikte otomatis diperiksa oleh **Chrome `LanguageDetector` API** untuk menyelaraskan toggle `ID / EN` dan bahasa respons/TTS.
 - **Berbagi HTTPS LAN + QR Code 1-Klik:** Ikon QR Code di toolbar atas dan panel **Kontrol → Server** menampilkan tautan `https://<IP-WiFi>:3444` lengkap dengan QR Code offline.
-- **Mode Live Anti-Sleep:** Memakai **Screen Wake Lock API** agar layar Android/iPhone tidak mati selama sesi Live berjalan, serta TTS neural lokal (`tts_engine/`) dengan penutup audio halus tanpa noise ekor.
+- **Mode Live Anti-Sleep:** Memakai **Screen Wake Lock API** agar layar Android/iPhone tidak mati selama sesi Live berjalan, serta TTS neural lokal (`tts_engine/`) dengan penutup audio halus tanpa noise ekor. Pada paket macOS portable, aset TTS diunduh setelah pengguna menyetujui setup saat Neural TTS pertama kali diaktifkan; fitur AI utama tetap tersedia jika setup ditolak.
 - **Kontrol Tampilan & Workspace Persisten:** Pengatur ukuran teks percakapan (`AA`, `12 px`–`22 px`), tema Gelap/Terang, bookmark, memori, ekspor Markdown/JSON/PDF/Word, dan penyimpanan SQLite lokal (`.data/litert-openui.db`).
 - **Galeri Prompt & Roleplay yang dapat dikelola:** Template dapat dibuat, diedit, dan dihapus; starter Roleplay menggunakan persona tetap agar karakter konsisten.
 - **Perbaikan OpenUI lokal:** Keluaran OpenUI yang tidak valid dapat dinormalisasi, divalidasi, lalu diterapkan tanpa mengirim konten ke layanan eksternal.
@@ -153,6 +153,6 @@ This creates a portable artefact on the OS running the command:
 - Windows: one-file portable `.exe`
 - Linux: portable AppImage
 
-Chrome Built-in On-Device AI is the primary backend. LiteRT-LM and offline TTS assets are optional and are not required to start the application.
+Chrome Built-in On-Device AI is the primary backend. LiteRT-LM and offline TTS assets are optional and are not required to start the application. The macOS portable app downloads pinned, SHA-256-verified VITS/Piper assets only after the user consents on first Neural TTS use; the assets and Python environment are stored in the user data directory. This setup downloads about 366 MB of model/source assets and needs several GB of disk space for Python dependencies. The VITS model is non-commercial; review all third-party licenses before use. TTS can be declined without affecting the main AI features.
 
 > **Intel Macs:** Run the build on an Intel Mac to produce the `x64` package; Apple Silicon produces `arm64`. The native macOS package currently requires macOS 13 Ventura or later. The app shell can run, but Chrome Built-in On-Device AI availability still depends on Chrome and device support.
