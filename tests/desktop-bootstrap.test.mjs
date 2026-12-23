@@ -30,7 +30,7 @@ test("desktop bootstrap checks the complete local TTS asset set", async () => {
 
 test("desktop bootstrap resolves Windows and Unix virtualenv executables", () => {
   assert.equal(venvPythonPath("app-data/venv", "win32"), path.join("app-data/venv", "Scripts", "python.exe"));
-  assert.equal(venvExecutablePath("app-data/venv", "litert-lm", "win32"), path.join("app-data/venv", "Scripts", "litert-lm.exe"));
+  assert.equal(venvExecutablePath("app-data/venv", "tts", "win32"), path.join("app-data/venv", "Scripts", "tts.exe"));
   assert.equal(venvPythonPath("app-data/venv", "linux"), path.join("app-data/venv", "bin", "python"));
-  assert.equal(venvExecutablePath("app-data/venv", "litert-lm", "linux"), path.join("app-data/venv", "bin", "litert-lm"));
+  assert.equal(venvExecutablePath("app-data/venv", "tts", "linux"), path.join("app-data/venv", "bin", "tts"));
 });

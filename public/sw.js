@@ -1,5 +1,5 @@
-/* EduVis LiteRT Studio — Offline-First PWA Service Worker (100% Local) */
-const CACHE_NAME = "eduvis-litert-static-v1";
+/* EduVis Studio — Offline-First PWA Service Worker */
+const CACHE_NAME = "eduvis-static-v2";
 const PRECACHE_URLS = ["/manifest.webmanifest", "/eduvis-icon.png"];
 
 self.addEventListener("install", (event) => {

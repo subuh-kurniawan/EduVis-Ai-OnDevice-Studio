@@ -33,7 +33,7 @@ from urllib.parse import urlparse, parse_qs
 
 # Base paths
 CODE_DIR = Path(__file__).resolve().parent
-ROOT_DIR = Path(os.environ.get("LITERT_TTS_DATA_DIR", str(CODE_DIR))).expanduser()
+ROOT_DIR = Path(os.environ.get("EDUVIS_TTS_DATA_DIR", str(CODE_DIR))).expanduser()
 VENV_BIN_DIR = ROOT_DIR / ".venv_tts" / ("Scripts" if os.name == "nt" else "bin")
 VENV_PYTHON = VENV_BIN_DIR / ("python.exe" if os.name == "nt" else "python3")
 BIN_TTS = VENV_BIN_DIR / ("tts.exe" if os.name == "nt" else "tts")
@@ -926,7 +926,7 @@ SPEAKERS.extend(
     for voice_id, voice in EDGE_TTS_VOICES.items()
 )
 
-PORT = int(os.environ.get("LITERT_TTS_PORT", "18766"))
+PORT = int(os.environ.get("EDUVIS_TTS_PORT", "18766"))
 AUDIO_CACHE = {}  # In-memory LRU cache for ultra-low latency TTS
 
 

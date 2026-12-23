@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
     "*": [
       "./tts_engine/**",
       "./EduVis Chrome On-Device AI Studio.app/**",
-      "./LiteRT Studio.app/**",
+      "./EduVis On-Device.app/**",
       "./dist/**",
       "./.data/**",
       "./macos/**",

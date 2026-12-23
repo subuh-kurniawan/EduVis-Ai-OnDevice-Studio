@@ -155,7 +155,7 @@ const builtinComponents = intelligentComponents.filter((component) =>
 );
 
 export const library = createLibrary({
-  id: "litert-studio-openui",
+  id: "eduvis-studio-openui",
   root: "Col",
   components: [...builtinComponents, ...CUSTOM_OPENUI_COMPONENTS],
   componentGroups,

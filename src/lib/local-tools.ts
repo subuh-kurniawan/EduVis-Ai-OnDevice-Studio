@@ -13,7 +13,6 @@ import {
   listMemories,
   searchLocalDocuments,
 } from "./db";
-import { getLiteRTInferenceQueue, getLiteRTProbeCache } from "./litert-queue";
 import { callMcpTool } from "./mcp-hub";
 import { validateOpenUISource } from "./openui-validator";
 import { stemTokens, tokenizeText } from "./rag";
@@ -453,85 +452,6 @@ export function convertUnits(value: number, fromUnit: string, toUnit: string): {
   };
 }
 
-export async function inspectLiteRTRuntime(
-  modelId?: string,
-  options: {
-    fetchImpl?: typeof fetch;
-    probeCache?: ReturnType<typeof getLiteRTProbeCache>;
-    queue?: ReturnType<typeof getLiteRTInferenceQueue>;
-  } = {},
-) {
-  const baseURL = (process.env.LITERTLM_BASE_URL || "http://127.0.0.1:1235/v1").replace(/\/+$/, "");
-  const queue = options.queue ?? getLiteRTInferenceQueue();
-  const queueStats = queue.getStats();
-  const checkedAt = new Date().toISOString();
-  const basePayload = {
-    baseURL,
-    checkedAt,
-    queue: {
-      busy: queueStats.busy,
-      waiting: queueStats.queueLength,
-    },
-  };
-  let endpoint: URL;
-  try {
-    endpoint = new URL(baseURL);
-  } catch {
-    return {
-      online: false,
-      ...basePayload,
-      modelIds: [],
-      modelCount: 0,
-      latencyMs: null,
-      error: "LITERTLM_BASE_URL bukan URL yang valid.",
-      ...(modelId ? { requestedModel: { id: modelId, available: false } } : {}),
-    };
-  }
-
-  if (
-    endpoint.protocol !== "http:" ||
-    !["127.0.0.1", "localhost", "::1", "[::1]"].includes(endpoint.hostname)
-  ) {
-    return {
-      online: false,
-      ...basePayload,
-      modelIds: [],
-      modelCount: 0,
-      latencyMs: null,
-      error: "Diagnostik hanya menghubungi endpoint LiteRT-LM lokal (loopback HTTP).",
-      ...(modelId ? { requestedModel: { id: modelId, available: false } } : {}),
-    };
-  }
-
-  try {
-    const { models, latencyMs } = await (
-      options.probeCache ?? getLiteRTProbeCache()
-    ).probe(baseURL, process.env.LITERTLM_API_KEY || "local", {
-      busy: queueStats.busy,
-      forceRefresh: true,
-      fetchImpl: options.fetchImpl,
-    });
-    return {
-      online: true,
-      ...basePayload,
-      modelIds: models,
-      modelCount: models.length,
-      latencyMs,
-      ...(modelId ? { requestedModel: { id: modelId, available: models.includes(modelId) } } : {}),
-    };
-  } catch (error) {
-    return {
-      online: false,
-      ...basePayload,
-      modelIds: [],
-      modelCount: 0,
-      latencyMs: null,
-      error: error instanceof Error ? error.message : String(error),
-      ...(modelId ? { requestedModel: { id: modelId, available: false } } : {}),
-    };
-  }
-}
-
 export function createLocalTools(context: {
   threadId?: string | null;
   ownerId?: string;
@@ -570,15 +490,6 @@ export function createLocalTools(context: {
         toUnit: z.string().min(1).max(32).describe("Satuan tujuan, mis. mile, lb, liter, mph, atau °F."),
       }),
       execute: async ({ value, fromUnit, toUnit }) => convertUnits(value, fromUnit, toUnit),
-    }),
-
-    inspect_litert_runtime: tool({
-      description:
-        "Mendiagnosis runtime LiteRT-LM lokal tanpa menjalankan inferensi: status server, daftar model aktif, latensi pemeriksaan, dan panjang antrean. Bisa memeriksa apakah model tertentu tersedia.",
-      inputSchema: z.object({
-        modelId: z.string().trim().min(1).max(120).optional().describe("ID model yang ingin dipastikan tersedia."),
-      }),
-      execute: async ({ modelId }) => inspectLiteRTRuntime(modelId),
     }),
 
     search_knowledge: tool({
@@ -1031,7 +942,7 @@ export function createLocalTools(context: {
           return { error: `Path '${subDir || "src"}' bukan direktori.` };
         }
 
-        const SKIP_DIRS = new Set(["node_modules", ".next", ".git", ".data", "vendor", "tts_engine", "LiteRT Studio.app", "EduVis Chrome On-Device AI Studio.app"]);
+        const SKIP_DIRS = new Set(["node_modules", ".next", ".git", ".data", "vendor", "tts_engine", "EduVis Studio.app", "EduVis Chrome On-Device AI Studio.app"]);
         const ALLOWED_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", ".json", ".py", ".swift", ".md"]);
         const matches: Array<{ file: string; line: number; preview: string }> = [];
 

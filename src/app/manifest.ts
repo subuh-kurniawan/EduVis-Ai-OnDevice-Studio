@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "EduVis Chrome On-Device AI Studio",
     short_name: "EduVis Chrome AI",
     description:
-      "Workspace AI 100% lokal berbasis LiteRT-LM dengan Generative UI, Agent Tools, RAG Dokumen, Podcast 2-Host, dan Mode Live.",
+      "Workspace AI berbasis Chrome On-Device AI dengan Generative UI, Agent Tools, RAG dokumen, Podcast 2-Host, dan Mode Live.",
     start_url: "/",
     display: "standalone",
     orientation: "any",

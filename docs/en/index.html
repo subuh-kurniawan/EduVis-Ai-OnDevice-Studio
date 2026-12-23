@@ -50,7 +50,7 @@
           <h2>Overview</h2>
           <p>EduVis On-Device combines a Next.js/React interface with <strong>Chrome Built-in On-Device AI</strong> (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>, and <code>LanguageDetector</code>) running directly in the Chrome Host browser. Using the <strong>Chrome Host LAN Relay</strong> (<code>/api/lan-relay</code>) and the <strong>HTTPS LAN</strong> proxy (port <code>3444</code>), clients such as the native macOS app (<code>EduVis On-Device.app</code>), phones, and tablets on the same Wi-Fi can share Chrome Host's on-device models.</p>
           <div class="callout"><strong>Chrome Host note:</strong> The native macOS app (<code>EduVis On-Device.app</code>) uses <code>WKWebView</code>, so it relies on a Chrome Host tab open at <code>http://127.0.0.1:47832</code> (automatically launched in the background whenever the server starts or restarts).</div>
-          <p>Threads, documents, memories, and workspace artifacts are stored by the application on the machine running the server. In a local setup, the main database is at <code>.data/litert-openui.db</code>; desktop apps store it in the OS user-data directory. Protect this directory as user data.</p>
+          <p>Threads, documents, memories, and workspace artifacts are stored by the application on the machine running the server. In a local setup, the main database is at <code>.data/eduvis.db</code>; desktop apps store it in the OS user-data directory. Protect this directory as user data.</p>
         </section>
 
         <section id="why-chrome-ai">
@@ -60,7 +60,7 @@
           <p>Architecturally, standardizing on Chrome On-Device AI delivers four decisive advantages over both cloud APIs and standalone local runtimes:</p>
           <ul>
             <li><strong>Complete data sovereignty at zero token cost:</strong> Prompts, sensitive documents, images, and conversation history stay strictly on your device and trusted local network—eliminating API bills, rate limits, and third-party data exposure.</li>
-            <li><strong>Zero extra AI runtime overhead:</strong> There is no external LLM daemon to compile or maintain; launching <code>Start OpenUi-Ondevice.command</code> immediately turns Chrome into a ready-to-serve inference host.</li>
+            <li><strong>Zero extra AI runtime overhead:</strong> There is no external LLM daemon to compile or maintain; launching <code>Start EduVis.command</code> immediately turns Chrome into a ready-to-serve inference host.</li>
             <li><strong>Cohesive multimodal and language intelligence:</strong> Document profiling, image analysis, voice dictation, and post-speech language alignment (<code>LanguageDetector</code>) operate together inside one unified low-latency pipeline.</li>
             <li><strong>One host, many devices via LAN Relay:</strong> Through the HTTPS LAN proxy (port <code>3444</code>) and 1-click QR Code, a single Mac running Chrome Host transparently powers <code>EduVis On-Device.app</code>, phones, and tablets on the same Wi-Fi—giving lightweight client devices full on-device AI access without downloading models locally.</li>
           </ul>
@@ -100,7 +100,7 @@
             <li>The Chrome Host browser, native macOS app (<code>EduVis On-Device.app</code>), or LAN mobile browser loads the Next.js UI.</li>
             <li>On Chrome Host, <code>chromeOnDeviceFetch</code> routes prompts and multimodal attachments directly to Chrome Built-in AI (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>).</li>
             <li>Clients without Built-in AI (such as macOS <code>WKWebView</code> or mobile browsers) send requests through <code>/api/lan-relay</code>, which the Chrome Host worker fulfills.</li>
-            <li>The workspace persists threads, RAG documents, memories, and artifacts locally in SQLite (<code>.data/litert-openui.db</code>).</li>
+            <li>The workspace persists threads, RAG documents, memories, and artifacts locally in SQLite (<code>.data/eduvis.db</code>).</li>
             <li>The SSE endpoint (<code>/api/events</code>) broadcasts real-time synchronization updates across connected tabs and devices.</li>
             <li>The HTTPS LAN proxy (<code>scripts/start_local.py</code>, port <code>3444</code>) provides a Secure Context so camera, microphone, and Wake Lock work on mobile devices.</li>
           </ol>
@@ -112,7 +112,7 @@
           <table>
             <thead><tr><th>Component</th><th>Required for</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td>Google Chrome (Dev / Canary / 138+)</td><td>Chrome On-Device AI inference host</td><td>Built-in AI &amp; WebGPU flags are provisioned automatically by <code>Start OpenUi-Ondevice.command</code>.</td></tr>
+              <tr><td>Google Chrome (Dev / Canary / 138+)</td><td>Chrome On-Device AI inference host</td><td>Built-in AI &amp; WebGPU flags are provisioned automatically by <code>Start EduVis.command</code>.</td></tr>
               <tr><td>Node.js and npm</td><td>Web development/build</td><td>Use the lockfile with <code>npm ci</code>.</td></tr>
               <tr><td>macOS 13 Ventura+ + Xcode CLT</td><td>Native/portable macOS build</td><td>Build on the target architecture: Apple Silicon <code>arm64</code> or Intel <code>x64</code>.</td></tr>
               <tr><td>Windows or Linux x64</td><td>Desktop/portable build</td><td>Build on the target OS; installer and portable packages are available.</td></tr>
@@ -124,7 +124,7 @@
         <section id="quickstart">
           <h2>Quick start</h2>
           <h3>macOS 1-Click Launcher (Chrome + HTTPS LAN)</h3>
-          <pre><code>./"Start OpenUi-Ondevice.command"</code></pre>
+          <pre><code>./"Start EduVis.command"</code></pre>
           <p>Starts the Next.js server on <code>http://127.0.0.1:47832</code> with the HTTPS LAN proxy on port <code>3444</code> (<code>scripts/start_local.py --share --dev --web-only</code>). On first run or when Chrome flags/weights are missing, <code>scripts/ensure_chrome_requirements.sh</code> enables the required flags in Chrome's <code>Local State</code> and opens <code>/cek-requirement-chrome.html?autodownload=1</code> to trigger model download.</p>
           <h3>Run the web app manually</h3>
           <pre><code>npm ci
@@ -153,7 +153,7 @@ npm run desktop:dev</code></pre>
 npm run desktop:package</code></pre>
           <p>For a portable AppImage, run <code>npm run build:portable</code>. Builds must run on the target OS. The workflow runs automatically on pushes to <code>main</code> that change relevant source files, or can be started manually. Open <a href="https://github.com/subuh-kurniawan/EduVis-Ai-OnDevice-Studio/actions/workflows/desktop-build.yml">Build Windows and Linux desktop apps</a> in GitHub Actions to download Windows/Linux artifacts; artifacts are retained for 30 days.</p>
           <p>Public macOS distribution may require Apple signing and notarization. Windows/Linux packages and the macOS package are separate build targets.</p>
-          <p>On first launch via <code>Start OpenUi-Ondevice.command</code>, <code>scripts/ensure_chrome_requirements.sh</code> automatically checks Chrome's <code>Local State</code> Built-in AI flags and on-device model weights (<code>OptGuideOnDeviceModel</code>). If anything is missing, <code>/cek-requirement-chrome.html?autodownload=1</code> opens automatically to trigger model provisioning.</p>
+          <p>On first launch via <code>Start EduVis.command</code>, <code>scripts/ensure_chrome_requirements.sh</code> automatically checks Chrome's <code>Local State</code> Built-in AI flags and on-device model weights (<code>OptGuideOnDeviceModel</code>). If anything is missing, <code>/cek-requirement-chrome.html?autodownload=1</code> opens automatically to trigger model provisioning.</p>
           <p>TTS/ASR setup is also optional and asks for confirmation before installing Python dependencies. Python 3.11 is required. Third-party source and model assets are not bundled or downloaded. Review upstream licenses, use the folder action in the <strong>Runtime lokal</strong> menu to open the data directory, then select the TTS/ASR setup action. Its virtual environment is stored in the user data directory.</p>
         </section>
 
@@ -161,11 +161,11 @@ npm run desktop:package</code></pre>
           <h2>Runtime configuration</h2>
           <p>Primary inference runs directly inside <strong>Chrome Built-in On-Device AI</strong> (requiring no API key or external LLM daemon). To customize local ports, HTTPS LAN sharing, or the local TTS directory, copy <code>.env.example</code> to <code>.env.local</code> (Git-ignored):</p>
           <pre><code>          PORT=47832
-          LITERT_LAN_HTTPS_PORT=3444
-LITERT_NETWORK_SHARE=1
+          EDUVIS_LAN_HTTPS_PORT=3444
+EDUVIS_NETWORK_SHARE=1
 # Optional (for local neural TTS/ASR):
-# LITERT_TTS_PORT=18766
-# LITERT_TTS_DATA_DIR=/path/to/tts_engine</code></pre>
+# EDUVIS_TTS_PORT=18766
+# EDUVIS_TTS_DATA_DIR=/path/to/tts_engine</code></pre>
           <p>Chrome Built-in AI flags are provisioned automatically by <code>scripts/ensure_chrome_requirements.sh</code>, and all API statuses can be inspected anytime at <code>/cek-requirement-chrome.html</code>.</p>
           <h3>Local data</h3>
           <p>The workspace database and runtime index live in the local data directory. Use an appropriate backup method, restrict access to backup files, and do not commit user backups to the repository.</p>
@@ -204,7 +204,7 @@ npm run build</code></pre>
         <section id="troubleshooting">
           <h2>Troubleshooting</h2>
           <h3>Chrome Built-in AI is unavailable</h3>
-          <ul><li>Launch via <code>Start OpenUi-Ondevice.command</code> to enable flags in <code>Local State</code> and open <code>/cek-requirement-chrome.html</code>.</li><li>Ensure the page is opened over <code>http://127.0.0.1:47832</code>, <code>localhost</code>, or <code>https://&lt;LAN-IP&gt;:3444</code>.</li><li>Inspect model weight download status at <code>chrome://on-device-internals</code>.</li></ul>
+          <ul><li>Launch via <code>Start EduVis.command</code> to enable flags in <code>Local State</code> and open <code>/cek-requirement-chrome.html</code>.</li><li>Ensure the page is opened over <code>http://127.0.0.1:47832</code>, <code>localhost</code>, or <code>https://&lt;LAN-IP&gt;:3444</code>.</li><li>Inspect model weight download status at <code>chrome://on-device-internals</code>.</li></ul>
           <h3>Visual renderers do not appear</h3>
           <ul><li>Verify required assets exist in <code>public/vendor/</code>.</li><li>Check browser Console and Network for asset-loading errors.</li><li>Ensure Mermaid/Chart.js/TeX input is valid and not excessively large.</li></ul>
           <h3>TTS or camera/microphone fails</h3>
@@ -262,10 +262,6 @@ npm run build</code></pre>
             <a class="project-card" href="https://subuh-kurniawan.github.io/Ultimate-Network-Tool/" target="_blank" rel="noopener noreferrer">
               <span class="project-type">Live project</span><h3>Ultimate Network Tool</h3>
               <p>A cross-platform Python toolkit for network mapping and diagnostics.</p><span class="project-open">Open project ↗</span>
-            </a>
-            <a class="project-card" href="https://github.com/subuh-kurniawan/litert-lm-WebAssembly" target="_blank" rel="noopener noreferrer">
-              <span class="project-type">GitHub repository</span><h3>Gemma 4 Web Chat</h3>
-              <p>Run Gemma 4 models in the browser using MediaPipe and WebAssembly.</p><span class="project-open">View repository ↗</span>
             </a>
           </div>
         </section>

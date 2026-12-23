@@ -1,6 +1,6 @@
 /**
  * Prompt compilation, thought-block stripping, and priority-partitioned context budgeting
- * tuned for small local models (LiteRT-LM / Gemma 4 E2B & E4B).
+ * tuned for the available Chrome On-Device AI prompt context.
  */
 
 export function stripThoughtBlocks(text: string): string {
@@ -18,24 +18,9 @@ export function isTrivialGreeting(text: string): boolean {
   if (!clean) return false;
   const words = clean.split(/\s+/).filter(Boolean);
   if (words.length > 4) return false;
-  return /^(halo|hai|hi|hello|hey|pagi|siang|sore|malam|tes|test|oke|ok|siap|makasih|terima\s+kasih|thanks|thank\s+you|assalamualaikum|permisi|apa\s+kabar)(\s+(ai|bro|kak|min|bot|gemma|litert))?$/i.test(
+  return /^(halo|hai|hi|hello|hey|pagi|siang|sore|malam|tes|test|oke|ok|siap|makasih|terima\s+kasih|thanks|thank\s+you|assalamualaikum|permisi|apa\s+kabar)(\s+(ai|bro|kak|min|bot|chrome))?$/i.test(
     clean,
   );
-}
-
-export function detectModelInputBudget(modelName: string): number {
-  const envLimit = Number(process.env.LITERTLM_MAX_INPUT_CHARS);
-  if (Number.isFinite(envLimit) && envLimit >= 4_000) {
-    return Math.round(envLimit);
-  }
-  const lower = modelName.toLowerCase();
-  if (/(e4b|4b|7b|8b|9b|12b|14b|27b)/i.test(lower)) {
-    return 14_000;
-  }
-  if (/(e2b|2b|1b)/i.test(lower)) {
-    return 10_000;
-  }
-  return 11_000;
 }
 
 export function buildCompactOpenUISystemPrompt(allowWorkspaceTools = true): string {

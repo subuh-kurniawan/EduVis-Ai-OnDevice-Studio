@@ -1163,12 +1163,12 @@ export function HtmlLiveCard({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       const data = e.data as {
-        __litertSandbox?: boolean;
+        __eduvisSandbox?: boolean;
         sandboxId?: string;
         level?: SandboxLogEntry["level"];
         text?: string;
       };
-      if (!data?.__litertSandbox || data.sandboxId !== sandboxId) return;
+      if (!data?.__eduvisSandbox || data.sandboxId !== sandboxId) return;
       setLogs((prev) => [
         ...prev.slice(-49),
         {
@@ -2292,12 +2292,12 @@ export function HighlightedCodeCard({
     const doneTimer = window.setTimeout(() => setRunnerBusy(false), 750);
     const onMessage = (e: MessageEvent) => {
       const data = e.data as {
-        __litertSandbox?: boolean;
+        __eduvisSandbox?: boolean;
         sandboxId?: string;
         level?: SandboxLogEntry["level"];
         text?: string;
       };
-      if (!data?.__litertSandbox || data.sandboxId !== runnerId) return;
+      if (!data?.__eduvisSandbox || data.sandboxId !== runnerId) return;
       setRunnerBusy(false);
       setRunLogs((prev) => [
         ...prev.slice(-39),

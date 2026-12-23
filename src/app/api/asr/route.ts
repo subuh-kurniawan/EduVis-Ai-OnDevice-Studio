@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 export const runtime = "nodejs";
 
 const LOCAL_TTS_PORT = Number(
-  process.env.LITERT_TTS_PORT || process.env.LITERT_LOCAL_TTS_PORT || process.env.TTS_PORT || 18766,
+  process.env.EDUVIS_TTS_PORT || process.env.TTS_PORT || 18766,
 );
 const LOCAL_ASR_BASE = `http://127.0.0.1:${LOCAL_TTS_PORT}`;
 

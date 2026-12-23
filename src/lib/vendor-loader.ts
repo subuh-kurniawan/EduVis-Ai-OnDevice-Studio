@@ -213,7 +213,7 @@ export function buildSandboxedHtmlDoc(
     }).join(' ');
   }
   function emit(level, text){
-    try { parent.postMessage({ __litertSandbox: true, sandboxId: sid, level: level, text: text }, '*'); } catch(e){}
+    try { parent.postMessage({ __eduvisSandbox: true, sandboxId: sid, level: level, text: text }, '*'); } catch(e){}
   }
   ['log','info','warn','error'].forEach(function(lvl){
     var orig = console[lvl];

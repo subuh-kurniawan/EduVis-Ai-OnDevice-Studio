@@ -18,7 +18,8 @@ interface LocaleContextValue {
   setLocale: (locale: AppLocale) => void;
 }
 
-const STORAGE_KEY = "litert_openui_locale";
+const STORAGE_KEY = "eduvis_openui_locale";
+const LEGACY_STORAGE_KEY = "litert_openui_locale";
 let activeLocale: AppLocale = "id";
 
 const englishCopy: Record<string, string> = {
@@ -34,18 +35,13 @@ const englishCopy: Record<string, string> = {
   "100% lokal di perangkat — cocok untuk OCR dokumen, papan tulis, atau objek nyata": "100% local on-device — ideal for document OCR, whiteboards, or real-world objects",
   "A Lebih Baik": "A Is Better",
   "Abaikan saran memori": "Dismiss memory suggestion",
-  "agar LiteRT-LM menyusun dialog Rani & Budi, lalu dengarkan dengan": "to have LiteRT-LM compose a dialogue between Rani and Budi, then listen with",
   "AI belum menyertakan baris data untuk tabel ini.": "The AI did not include any data rows for this table.",
   "Aksi cepat untuk lampiran": "Quick actions for attachments",
   "Aksi lainnya": "More actions",
   "Aktifkan atau matikan Kamera Live": "Toggle the live camera",
   "Ambil foto kamera untuk Gemma 4 Vision": "Capture a photo for Gemma 4 Vision",
-  "Ambil Foto untuk Analisis Vision LiteRT-LM": "Capture a photo for LiteRT-LM vision analysis",
   "Ambil lewat kamera perangkat": "Capture with the device camera",
   "Area percakapan": "Conversation area",
-  "Arena Model Lokal (A/B Side-by-Side)": "Local Model Arena (A/B Side-by-Side)",
-  "Arena model: bandingkan jawaban dari dua model lokal untuk prompt yang sama.": "Model arena: compare answers from two local models using the same prompt.",
-  "Arena Perbandingan 2 Model Lokal": "Local Two-Model Comparison Arena",
   "Atau ketik pesan langsung di sini...": "Or type a message here...",
   "Auto-Baca TTS aktif · Klik untuk hentikan suara": "TTS auto-read is on · Click to stop playback",
   "Auto-RAG Dokumen Lokal": "Local Document Auto-RAG",
@@ -53,7 +49,6 @@ const englishCopy: Record<string, string> = {
   "Automasi Berkala Lokal & Inbox": "Local Scheduled Automations & Inbox",
   "B Lebih Baik": "B Is Better",
   "Bagikan Layar untuk Vision Live": "Share your screen for live vision",
-  "Bandingkan 2 model LiteRT-LM berurutan lengkap dengan benchmark TTFT & tok/s.": "Compare two LiteRT-LM models sequentially, including TTFT and tokens/second benchmarks.",
   "Batal": "Cancel",
   "Batal (Esc)": "Cancel (Esc)",
   "Batalkan": "Cancel",
@@ -150,8 +145,6 @@ const englishCopy: Record<string, string> = {
   "Lampirkan PDF, Word, Excel, PPTX, kode, atau gambar": "Attach a PDF, Word, Excel, PPTX, code, or image",
   "Lebih Cepat": "Faster",
   "Lepaskan File untuk Dianalisis Lokal": "Drop files for local analysis",
-  "Lihat status server LiteRT-LM lokal": "View local LiteRT-LM server status",
-  "LiteRT Live · Suara & Vision Real-Time": "LiteRT Live · Real-Time Voice & Vision",
   "Live: percakapan suara langsung dengan dukungan mikrofon dan kamera.": "Live: real-time voice conversation with microphone and camera support.",
   "Maksimal 60 event disimpan sementara di memori. Isi respons dan detail error tidak ditampilkan atau dikirim ke layanan luar.": "Up to 60 events are temporarily kept in memory. Response contents and error details are not shown or sent to external services.",
   "Manual: tekan mikrofon lagi untuk mengirim; tidak lanjut mendengarkan otomatis.": "Manual: press the microphone again to send; listening does not resume automatically.",
@@ -164,7 +157,6 @@ const englishCopy: Record<string, string> = {
   "Memori Lokal Lintas-Chat": "Cross-Chat Local Memories",
   "Memuat Mini-App tersimpan...": "Loading saved Mini-Apps...",
   "Memuat sesi...": "Loading sessions...",
-  "Muat ulang daftar model LiteRT-LM": "Reload the LiteRT-LM model list",
   "Muat ulang daftar model": "Reload the model list",
   "Dipilih otomatis oleh Auto-Model Router": "Automatically selected by the Auto-Model Router",
   "Model Terdaftar (": "Registered Models (",
@@ -213,7 +205,6 @@ const englishCopy: Record<string, string> = {
   "Pilih dokumen RAG": "Choose RAG documents",
   "Pilih Jawaban Ini": "Choose This Answer",
   "Pilih model lalu klik": "Choose a model, then click",
-  "Pilih Model LiteRT-LM": "Select LiteRT-LM Model",
   "Pilih suara TTS": "Select TTS voice",
   "Pindah": "Move",
   "Pindah ke kolom kanan": "Move to the right column",
@@ -221,14 +212,11 @@ const englishCopy: Record<string, string> = {
   "Pintasan &amp; Hints Cepat": "Shortcuts & Quick Tips",
   "Podcast audio: ubah percakapan atau dokumen menjadi dialog 2 host dengan TTS lokal.": "Audio podcast: turn a conversation or document into a two-host dialogue with local TTS.",
   "Pratinjau Generative UI tidak dapat dirender karena output model belum memenuhi skema komponen:": "The Generative UI preview cannot render because the model output does not match the component schema:",
-  "Prompt untuk perbandingan Arena": "Prompt for the Arena comparison",
   "Rak Mini-App Lokal (SQLite)": "Local Mini-App Shelf (SQLite)",
   "Rekam langsung dari mikrofon atau unggah file WAV lokal untuk transkripsi 100% offline via": "Record from the microphone or upload a local WAV file for fully offline transcription using",
   "Riwayat percakapan": "Conversation history",
   "Sambungkan server MCP HTTP lokal (khusus localhost / LAN) untuk memperluas alat Agent.": "Connect a local MCP HTTP server (localhost / LAN only) to extend Agent tools.",
   "Semua Dokumen": "All Documents",
-  "semua model LiteRT-LM yang terpasang di Mac ini dalam 1 klik.": "all LiteRT-LM models installed on this Mac in one click.",
-  "Server LiteRT-LM belum aktif atau belum memiliki model yang dimuat.": "The LiteRT-LM server is not running or has no loaded model.",
   "Sesi Ini": "This Session",
   "Sesi Ini + Global": "This Session + Global",
   "Sesi ini belum memiliki percakapan.": "This session has no conversations.",
@@ -267,9 +255,7 @@ const englishCopy: Record<string, string> = {
   "TTS Auto-Baca sedang berbunyi. Klik untuk menghentikan suara.": "TTS auto-read is playing. Click to stop playback.",
   "TTS Lokal": "Local TTS",
   "Tulis gaya jawaban, peran, atau aturan khusus model...": "Write an answer style, role, or custom model instructions...",
-  "Tulis pesan untuk LiteRT-LM": "Write a message to LiteRT-LM",
   "Tutup": "Close",
-  "Tutup Arena Model": "Close Model Arena",
   "Tutup Command Palette": "Close Command Palette",
   "Tutup kamera": "Close camera",
   "Tutup manajemen sesi": "Close session management",
@@ -301,7 +287,6 @@ const englishCopy: Record<string, string> = {
   "untuk melihat perbandingan live di sini.": "to see a live comparison here.",
   "Versi jawaban berikutnya": "Next response version",
   "Voice-to-Notes (ASR 100% Offline)": "Voice-to-Notes (Fully Offline ASR)",
-  "Workspace AI lokal berbasis LiteRT-LM dengan Generative UI, Agent, RAG dokumen, dan Canvas interaktif. Privat 100% di perangkat Anda.": "A local LiteRT-LM AI workspace with Generative UI, Agent, document RAG, and an interactive Canvas. Local workspace data stays on your device; optional cloud features are separate.",
 };
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -358,7 +343,10 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let storedLocale: string | null = null;
     try {
-      storedLocale = window.localStorage.getItem(STORAGE_KEY);
+      storedLocale =
+        window.localStorage.getItem(STORAGE_KEY) ??
+        window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (storedLocale) window.localStorage.setItem(STORAGE_KEY, storedLocale);
     } catch (error) {
       console.error("Could not read the saved language.", error);
     }

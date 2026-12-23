@@ -1,14 +1,11 @@
 import { app, BrowserWindow, dialog, Menu, shell, utilityProcess } from "electron";
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  findLiteRTExecutable,
   findPython,
   getMissingTtsAssets,
-  installLiteRTCli,
   setupTtsRuntime,
 } from "./bootstrap.mjs";
 
@@ -25,11 +22,9 @@ let serverPort;
 let serverExitCode;
 let isQuitting = false;
 let serverStarted = false;
-let backendProcess;
-let backendShutdownPending = false;
 
 if (process.platform === "win32") {
-  app.setAppUserModelId("com.litert.studio.desktop");
+  app.setAppUserModelId("com.eduvis.studio.desktop");
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -67,7 +62,6 @@ async function startApplication() {
     } catch (error) {
       showRuntimeError("Setup runtime awal gagal", error);
     }
-    await startLiteRTBackend({ quiet: true });
   } catch (error) {
     showStartupError(error);
   }
@@ -99,9 +93,9 @@ function startNextServer(port) {
     PORT: String(port),
     NEXT_TELEMETRY_DISABLED: "1",
     NODE_ENV: useProductionServer ? "production" : "development",
-    LITERT_DATA_DIR: dataDirectory,
-    LITERT_DB_PATH: path.join(dataDirectory, "litert-openui.db"),
-    LITERT_TTS_DATA_DIR: path.join(dataDirectory, "tts_engine"),
+    EDUVIS_DATA_DIR: dataDirectory,
+    EDUVIS_DB_PATH: path.join(dataDirectory, "eduvis.db"),
+    EDUVIS_TTS_DATA_DIR: path.join(dataDirectory, "tts_engine"),
   };
 
   nextServer = utilityProcess.fork(entryPoint, argumentsList, {
@@ -204,17 +198,8 @@ function createMainWindow(port) {
 function createRuntimeMenu() {
   const menu = Menu.buildFromTemplate([
     {
-      label: "Runtime lokal",
+      label: "Audio Lokal",
       submenu: [
-        {
-          label: "Pasang atau perbarui LiteRT-LM...",
-          click: () => void installLiteRT(),
-        },
-        {
-          label: "Mulai atau mulai ulang server LiteRT-LM",
-          click: () => void startLiteRTBackend({ restart: true }),
-        },
-        { type: "separator" },
         {
           label: "Siapkan TTS/ASR lokal...",
           click: () => void setupTtsWithPrompt(),
@@ -228,10 +213,6 @@ function createRuntimeMenu() {
     {
       label: "Bantuan",
       submenu: [
-        {
-          label: "Dokumentasi LiteRT-LM",
-          click: () => openExternalUrl("https://github.com/google-ai-edge/LiteRT-LM"),
-        },
         {
           label: "Source TTS-Indonesia-Gratis",
           click: () => openExternalUrl("https://github.com/drat/TTS-Indonesia-Gratis"),
@@ -249,70 +230,7 @@ async function offerFirstRunSetup() {
   if (fs.existsSync(markerPath)) return;
   fs.writeFileSync(markerPath, new Date().toISOString());
 
-  if (!findLiteRTExecutable(dataDirectory)) {
-    const result = await showMessageBox({
-      type: "question",
-      title: "Siapkan LiteRT-LM",
-      message: "LiteRT-LM belum terdeteksi.",
-      detail:
-        "Aplikasi dapat memasang CLI LiteRT-LM resmi ke virtual environment Python terpisah. Model AI tidak diunduh atau dipasang otomatis.",
-      buttons: ["Pasang LiteRT-LM", "Nanti"],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (result.response === 0) await installLiteRT();
-  }
-
   await setupTtsWithPrompt({ firstRun: true });
-}
-
-async function installLiteRT() {
-  const python = findPython();
-  if (!python) {
-    const result = await showMessageBox({
-      type: "warning",
-      title: "Python diperlukan",
-      message: "Tidak ditemukan Python 3.10 atau yang lebih baru.",
-      detail: "Pasang Python terlebih dahulu, lalu ulangi dari menu Runtime lokal.",
-      buttons: ["Buka python.org", "Tutup"],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (result.response === 0) openExternalUrl("https://www.python.org/downloads/");
-    return;
-  }
-
-  const confirmation = await showMessageBox({
-    type: "warning",
-    title: "Konfirmasi pemasangan LiteRT-LM",
-    message: `Gunakan Python ${python.version} untuk memasang CLI LiteRT-LM?`,
-    detail:
-      "Pemasangan akan membuat virtual environment di direktori data aplikasi dan mengunduh paket dari PyPI. Tidak ada model yang akan diunduh.",
-    buttons: ["Pasang paket", "Batal"],
-    defaultId: 1,
-    cancelId: 1,
-  });
-  if (confirmation.response !== 0) return;
-
-  try {
-    const { executablePath } = await installLiteRTCli({
-      userDataDirectory: app.getPath("userData"),
-      python,
-      onOutput: logRuntimeOutput,
-    });
-    process.env.LITERTLM_EXECUTABLE = executablePath;
-    await showMessageBox({
-      type: "info",
-      title: "LiteRT-LM siap",
-      message: "CLI LiteRT-LM berhasil dipasang.",
-      detail:
-        "Tambahkan atau impor model melalui alat LiteRT-LM, lalu pilih Mulai atau mulai ulang server LiteRT-LM dari menu Runtime lokal.",
-      buttons: ["Mengerti"],
-    });
-    await startLiteRTBackend({ quiet: true });
-  } catch (error) {
-    showRuntimeError("Pemasangan LiteRT-LM gagal", error);
-  }
 }
 
 async function setupTtsWithPrompt({ firstRun = false } = {}) {
@@ -373,7 +291,7 @@ async function setupTtsWithPrompt({ firstRun = false } = {}) {
       scriptPath: path.join(runtimeDirectory, "scripts", "setup_local_tts.py"),
       requirementsPath: path.join(runtimeDirectory, "tts_engine", "requirements-live.txt"),
       python,
-      onOutput: logRuntimeOutput,
+      onOutput: logSetupOutput,
     });
     await showMessageBox({
       type: "info",
@@ -403,98 +321,9 @@ async function openTtsDataDirectory() {
   if (error) showRuntimeError("Folder data TTS/ASR tidak dapat dibuka", error);
 }
 
-async function startLiteRTBackend({ quiet = false, restart = false } = {}) {
-  if (backendProcess && backendProcess.exitCode === null) {
-    if (!restart) return;
-    await stopLiteRTBackend();
-  }
-
-  const userDataDirectory = app.getPath("userData");
-  const executablePath = findLiteRTExecutable(userDataDirectory);
-  if (!executablePath) {
-    if (!quiet) {
-      await showMessageBox({
-        type: "info",
-        title: "LiteRT-LM belum dipasang",
-        message: "Pasang LiteRT-LM terlebih dahulu dari menu Runtime lokal.",
-        buttons: ["Mengerti"],
-      });
-    }
-    return;
-  }
-
-  const python = findPython();
-  if (!python) {
-    if (!quiet) {
-      await showMessageBox({
-        type: "warning",
-        title: "Python diperlukan",
-        message: "Python 3.10 atau yang lebih baru diperlukan untuk menjalankan helper LiteRT-LM.",
-        buttons: ["Mengerti"],
-      });
-    }
-    return;
-  }
-
-  const launcherPath = path.join(getRuntimeDirectory(), "scripts", "start_local.py");
-  if (!fs.existsSync(launcherPath)) {
-    showRuntimeError("Helper LiteRT-LM tidak ditemukan", launcherPath);
-    return;
-  }
-
-  const child = spawn(
-    python.command,
-    [...python.args, launcherPath, "--backend-only", "--allow-missing-model", "--desktop-supervised"],
-    {
-      cwd: getRuntimeDirectory(),
-      env: {
-        ...process.env,
-        LITERTLM_EXECUTABLE: executablePath,
-        LITERT_TTS_DATA_DIR: getTtsDataDirectory(),
-      },
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    },
-  );
-  backendProcess = child;
-  let spawnFailed = false;
-  child.stdout.on("data", (chunk) => process.stdout.write(`[litert-lm] ${chunk}`));
-  child.stderr.on("data", (chunk) => process.stderr.write(`[litert-lm] ${chunk}`));
-  child.once("error", (error) => {
-    spawnFailed = true;
-    if (backendProcess === child) backendProcess = undefined;
-    showRuntimeError("LiteRT-LM tidak dapat dijalankan", error);
-  });
-  child.once("exit", (code) => {
-    if (backendProcess === child) backendProcess = undefined;
-    if (code !== 0 && !isQuitting && !spawnFailed) {
-      showRuntimeError(
-        "Server LiteRT-LM berhenti dengan error",
-        `Proses launcher keluar dengan kode ${code ?? "tidak diketahui"}. Periksa log aplikasi.`,
-      );
-    }
-  });
-}
-
-function stopLiteRTBackend() {
-  const child = backendProcess;
-  if (!child || child.exitCode !== null) return Promise.resolve();
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      resolve();
-    };
-    const timeout = setTimeout(() => {
-      if (child.exitCode === null) child.kill();
-      finish();
-    }, 20_000);
-    child.once("exit", finish);
-    child.stdin?.end("EDUVIS_DESKTOP_SHUTDOWN\n");
-  });
+function logSetupOutput(output, stream) {
+  const target = stream === "stderr" ? process.stderr : process.stdout;
+  target.write(`[audio-setup] ${output}`);
 }
 
 async function showMessageBox(options) {
@@ -502,11 +331,6 @@ async function showMessageBox(options) {
     return dialog.showMessageBox(mainWindow, options);
   }
   return dialog.showMessageBox(options);
-}
-
-function logRuntimeOutput(output, stream) {
-  const target = stream === "stderr" ? process.stderr : process.stdout;
-  target.write(`[runtime-setup] ${output}`);
 }
 
 function showRuntimeError(title, error) {
@@ -577,23 +401,7 @@ function showStartupError(error) {
   }
 }
 
-app.on("before-quit", (event) => {
-  if (backendProcess && backendProcess.exitCode === null) {
-    event.preventDefault();
-    if (backendShutdownPending) return;
-    backendShutdownPending = true;
-    isQuitting = true;
-    if (nextServer && !nextServer.killed) {
-      try {
-        nextServer.kill();
-      } catch {
-        // ignore kill errors during shutdown
-      }
-    }
-    void stopLiteRTBackend().then(() => app.quit());
-    return;
-  }
-
+app.on("before-quit", () => {
   isQuitting = true;
   if (nextServer && !nextServer.killed) {
     try {

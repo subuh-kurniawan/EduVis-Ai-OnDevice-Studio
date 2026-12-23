@@ -1,6 +1,8 @@
-export const BROWSER_SESSION_STORAGE_KEY = "litert_browser_session_id";
-export const BROWSER_SESSION_HEADER = "x-litert-browser-session";
-export const ACTIVE_SESSION_RESPONSE_HEADER = "x-litert-active-session";
+export const BROWSER_SESSION_STORAGE_KEY = "eduvis_browser_session_id";
+export const BROWSER_SESSION_HEADER = "x-eduvis-browser-session";
+export const ACTIVE_SESSION_RESPONSE_HEADER = "x-eduvis-active-session";
+const LEGACY_BROWSER_SESSION_STORAGE_KEY = "litert_browser_session_id";
+const LEGACY_ACTIVE_SESSION_RESPONSE_HEADER = "x-litert-active-session";
 
 export function createBrowserUUID(): string {
   const bytes = new Uint8Array(16);
@@ -13,8 +15,11 @@ export function createBrowserUUID(): string {
 
 export function getOrCreateBrowserSessionId(): string | null {
   try {
-    const existing = window.localStorage.getItem(BROWSER_SESSION_STORAGE_KEY);
+    const existing =
+      window.localStorage.getItem(BROWSER_SESSION_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_BROWSER_SESSION_STORAGE_KEY);
     if (existing && /^[a-f0-9-]{36}$/i.test(existing)) {
+      window.localStorage.setItem(BROWSER_SESSION_STORAGE_KEY, existing);
       return existing.toLowerCase();
     }
     const id = createBrowserUUID();
@@ -26,9 +31,9 @@ export function getOrCreateBrowserSessionId(): string | null {
 }
 
 export function installBrowserSessionFetch(): void {
-  const globalWindow = window as typeof window & { __litertSessionFetchInstalled?: boolean };
-  if (globalWindow.__litertSessionFetchInstalled) return;
-  globalWindow.__litertSessionFetchInstalled = true;
+  const globalWindow = window as typeof window & { __eduvisSessionFetchInstalled?: boolean };
+  if (globalWindow.__eduvisSessionFetchInstalled) return;
+  globalWindow.__eduvisSessionFetchInstalled = true;
   let activeSessionId = getOrCreateBrowserSessionId();
   const nativeFetch = window.fetch.bind(window);
 
@@ -50,7 +55,9 @@ export function installBrowserSessionFetch(): void {
       headers.set(BROWSER_SESSION_HEADER, activeSessionId);
     }
     return nativeFetch(input, { ...init, headers }).then((response) => {
-      const serverSessionId = response.headers.get(ACTIVE_SESSION_RESPONSE_HEADER);
+      const serverSessionId =
+        response.headers.get(ACTIVE_SESSION_RESPONSE_HEADER) ??
+        response.headers.get(LEGACY_ACTIVE_SESSION_RESPONSE_HEADER);
       if (
         serverSessionId &&
         /^[a-f0-9-]{36}$/i.test(serverSessionId) &&

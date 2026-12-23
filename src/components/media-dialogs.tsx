@@ -293,7 +293,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture }: CameraCaptureD
       <div className="ws-dialog__head">
         <div>
           <h2 id={titleId} style={{ fontSize: "14px", fontWeight: 650 }}>
-            {translateUi("Ambil Foto untuk Analisis Vision LiteRT-LM")}</h2>
+            {translateUi("Ambil Foto untuk Analisis Vision Chrome")}</h2>
           <span style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>
             {translateUi("100% lokal di perangkat — cocok untuk OCR dokumen, papan tulis, atau objek nyata")}</span>
         </div>

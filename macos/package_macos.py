@@ -32,7 +32,6 @@ ZIP_PATH = DIST_DIR / (
     f"EduVis-Chrome-On-Device-AI-Studio-1.0.0-macos-{ARTIFACT_ARCH}-unsigned-test.zip"
 )
 
-PYTHON_314_SOURCE = Path("/Library/Frameworks/Python.framework/Versions/3.14")
 PYTHON_311_CANDIDATES = (
     Path("/opt/homebrew/opt/python@3.11/Frameworks/Python.framework/Versions/3.11"),
     Path("/usr/local/opt/python@3.11/Frameworks/Python.framework/Versions/3.11"),
@@ -83,7 +82,7 @@ def download(url: str, destination: Path) -> None:
     if destination.is_file():
         return
     print(f"[macos-package] Mengunduh {url}", flush=True)
-    request = urllib.request.Request(url, headers={"User-Agent": "EduVisLiteRTStudio-packager"})
+    request = urllib.request.Request(url, headers={"User-Agent": "EduVisStudio-packager"})
     with urllib.request.urlopen(request, timeout=60) as response, destination.open("wb") as output:
         shutil.copyfileobj(response, output)
 
@@ -233,38 +232,21 @@ def complete_homebrew_framework(framework_dir: Path, version: str) -> None:
 
 def copy_python_runtime(frameworks_dir: Path) -> None:
     python_311 = python_311_source()
-    if not PYTHON_314_SOURCE.is_dir():
-        raise RuntimeError(f"Python 3.14 framework tidak ditemukan: {PYTHON_314_SOURCE}")
-    require_architecture(PYTHON_314_SOURCE / "bin" / "python3.14", HOST_ARCH)
     require_architecture(python_311 / "bin" / "python3.11", HOST_ARCH)
 
-    python_314_framework = frameworks_dir / "Python.framework"
     python_311_framework = frameworks_dir / "Python311.framework"
-    python_314_framework.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(
-        PYTHON_314_SOURCE.parents[1],
-        python_314_framework,
-        symlinks=True,
-        dirs_exist_ok=True,
-    )
+    python_311_framework.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(
         python_311.parents[1],
         python_311_framework,
         symlinks=True,
         dirs_exist_ok=True,
     )
-    python_314_target = python_314_framework / "Versions" / "3.14"
     python_311_target = python_311_framework / "Versions" / "3.11"
     complete_homebrew_framework(python_311_framework, "3.11")
-    for framework in (python_314_framework, python_311_framework):
-        for path in framework.rglob("*"):
-            if path.is_symlink() and not path.exists():
-                path.unlink()
-    patch_python_framework(
-        python_314_target,
-        "3.14",
-        PYTHON_314_SOURCE / "Python",
-    )
+    for path in python_311_framework.rglob("*"):
+        if path.is_symlink() and not path.exists():
+            path.unlink()
     patch_python_framework(
         python_311_target,
         "3.11",
@@ -340,37 +322,9 @@ def copy_app_payload(resources_dir: Path) -> None:
     shutil.copy2(setup_source, setup_target)
 
 
-def create_litert_launcher(resources_dir: Path) -> None:
-    bin_dir = resources_dir / "bin"
-    bin_dir.mkdir(parents=True, exist_ok=True)
-    entrypoint = bin_dir / "litert-lm-entry.py"
-    entrypoint.write_text(
-        "import sys\nfrom litert_lm_cli.main import main\n\n"
-        "if __name__ == '__main__':\n"
-        "    sys.argv[0] = sys.argv[0].removesuffix('.exe')\n"
-        "    sys.exit(main())\n",
-        encoding="utf-8",
-    )
-    launcher = bin_dir / "litert-lm"
-    launcher.write_text(
-        """#!/bin/sh
-set -eu
-RESOURCES_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-PYTHON_HOME="$RESOURCES_DIR/../Frameworks/Python.framework/Versions/3.14"
-export PYTHONHOME="$PYTHON_HOME"
-export PYTHONPATH="$PYTHON_HOME/lib/python3.14/site-packages"
-exec "$PYTHON_HOME/bin/python3.14" "$RESOURCES_DIR/bin/litert-lm-entry.py" "$@"
-""",
-        encoding="utf-8",
-    )
-    launcher.chmod(0o755)
-
-
 def sign_adhoc(app_bundle: Path) -> None:
     frameworks_dir = app_bundle / "Contents" / "Frameworks"
     python_code = [
-        frameworks_dir / "Python.framework/Versions/3.14/bin/python3.14",
-        frameworks_dir / "Python.framework/Versions/3.14/Python",
         frameworks_dir / "Python311.framework/Versions/3.11/bin/python3.11",
         frameworks_dir / "Python311.framework/Versions/3.11/Python",
     ]
@@ -379,7 +333,7 @@ def sign_adhoc(app_bundle: Path) -> None:
             ["/usr/bin/codesign", "--force", "--sign", "-", str(path)],
             f"Menandatangani runtime {path.name}",
         )
-    for framework_name in ("Python.framework", "Python311.framework"):
+    for framework_name in ("Python311.framework",):
         run_checked(
             [
                 "/usr/bin/codesign",
@@ -427,15 +381,15 @@ def build_package() -> None:
             raise RuntimeError(f"Tool build macOS tidak ditemukan: {tool}")
 
     DIST_DIR.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="litert-macos-image-") as temporary_dir:
+    with tempfile.TemporaryDirectory(prefix="eduvis-macos-image-") as temporary_dir:
         image_dir = Path(temporary_dir) / "image"
         image_dir.mkdir()
         app_bundle = image_dir / f"{APP_NAME}.app"
 
         env = os.environ.copy()
-        env["LITERT_MACOS_APP_BUNDLE"] = str(app_bundle)
-        env["LITERT_PORTABLE_APP"] = "1"
-        env["LITERT_SKIP_ADHOC_SIGN"] = "1"
+        env["EDUVIS_MACOS_APP_BUNDLE"] = str(app_bundle)
+        env["EDUVIS_PORTABLE_APP"] = "1"
+        env["EDUVIS_SKIP_ADHOC_SIGN"] = "1"
         run_checked(
             [sys.executable, str(PROJECT_DIR / "macos" / "build_macos_app.py")],
             "Membangun shell macOS",
@@ -448,7 +402,6 @@ def build_package() -> None:
         copy_node_runtime(resources_dir, node_root)
         copy_python_runtime(frameworks_dir)
         copy_app_payload(resources_dir)
-        create_litert_launcher(resources_dir)
 
         readme = image_dir / "README-First-Run.txt"
         readme.write_text(
@@ -459,8 +412,7 @@ Instalasi:
 2. Buka aplikasi. Paket uji ini belum ditandatangani dengan Developer ID.
 3. Jika macOS menolak pembukaan, gunakan klik kanan > Open hanya jika Anda
    mempercayai paket ini.
-4. Chrome Built-in On-Device AI adalah backend utama. LiteRT-LM bersifat
-   opsional untuk fallback model lokal.
+4. Chrome Built-in On-Device AI memerlukan browser Chrome yang kompatibel.
 
 Model data pengguna disimpan terpisah dari aplikasi.
 """,

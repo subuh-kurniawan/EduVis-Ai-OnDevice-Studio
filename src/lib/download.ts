@@ -1,21 +1,21 @@
 /**
  * Cross-environment file download helper.
- * Routes through the native macOS `litertNative` bridge (NSSavePanel) when running
+ * Routes through the native macOS `eduvisNative` bridge (NSSavePanel) when running
  * inside EduVis On-Device.app's WKWebView, and falls back to DOM anchor downloads
  * on standard web browsers.
  */
 
-interface LiteRTNativeBridge {
+interface EduVisNativeBridge {
   postMessage: (message: unknown) => void;
 }
 
-function getNativeBridge(): LiteRTNativeBridge | undefined {
+function getNativeBridge(): EduVisNativeBridge | undefined {
   if (typeof window === "undefined") return undefined;
   return (
     window as unknown as {
-      webkit?: { messageHandlers?: { litertNative?: LiteRTNativeBridge } };
+      webkit?: { messageHandlers?: { eduvisNative?: EduVisNativeBridge } };
     }
-  ).webkit?.messageHandlers?.litertNative;
+  ).webkit?.messageHandlers?.eduvisNative;
 }
 
 function triggerDomDownload(href: string, filename: string, revokeAfterMs?: number): void {

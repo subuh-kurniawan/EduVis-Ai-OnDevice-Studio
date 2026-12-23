@@ -2,7 +2,6 @@
 import argparse
 import http.client
 import http.server
-import json
 import os
 import re
 import selectors
@@ -14,15 +13,11 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_BASE_URL = "http://127.0.0.1:1235/v1"
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
 DEFAULT_WEB_PORT = 47832
 DEFAULT_HTTPS_PORT = 3444
 
@@ -99,7 +94,7 @@ def get_lan_ipv4_addresses():
 
 
 def ensure_lan_tls_cert(lan_ips):
-    data_dir = Path(os.environ.get("LITERT_DATA_DIR", PROJECT_DIR / ".data")).expanduser()
+    data_dir = Path(os.environ.get("EDUVIS_DATA_DIR", PROJECT_DIR / ".data")).expanduser()
     certs_dir = data_dir / "certs"
     certs_dir.mkdir(parents=True, exist_ok=True)
     cert_file = certs_dir / "lan-cert.pem"
@@ -144,7 +139,7 @@ def ensure_lan_tls_cert(lan_ips):
         "-out",
         str(cert_file),
         "-subj",
-        "/CN=LiteRT Studio Local LAN",
+        "/CN=EduVis Studio Local LAN",
         "-addext",
         "basicConstraints=critical,CA:FALSE",
         "-addext",
@@ -218,7 +213,7 @@ class StreamingLanProxyHandler(http.server.BaseHTTPRequestHandler):
         prior_xff = self.headers.get("X-Forwarded-For", "").strip()
         client_ip = self.client_address[0]
         headers["X-Forwarded-For"] = f"{prior_xff}, {client_ip}" if prior_xff else client_ip
-        headers["X-LiteRT-Lan-Proxy"] = "1"
+        headers["X-EduVis-Lan-Proxy"] = "1"
         if body is not None:
             headers["Content-Length"] = str(len(body))
         return headers, orig_host
@@ -261,7 +256,7 @@ class StreamingLanProxyHandler(http.server.BaseHTTPRequestHandler):
             orig_host = self.headers.get("Host") or ""
             req_lines = [f"{self.command} {self.path} {self.request_version}"]
             for k, v in self.headers.items():
-                if k.lower() in ("host", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-litert-lan-proxy"):
+                if k.lower() in ("host", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-eduvis-lan-proxy"):
                     continue
                 req_lines.append(f"{k}: {v}")
             req_lines.append(f"Host: 127.0.0.1:{self.upstream_port}")
@@ -269,7 +264,7 @@ class StreamingLanProxyHandler(http.server.BaseHTTPRequestHandler):
                 req_lines.append(f"X-Forwarded-Host: {orig_host}")
             req_lines.append("X-Forwarded-Proto: https")
             req_lines.append(f"X-Forwarded-For: {self.client_address[0]}")
-            req_lines.append("X-LiteRT-Lan-Proxy: 1")
+            req_lines.append("X-EduVis-Lan-Proxy: 1")
             raw_req = ("\r\n".join(req_lines) + "\r\n\r\n").encode("latin-1")
             upstream.sendall(raw_req)
 
@@ -472,119 +467,6 @@ def start_https_lan_proxy(web_port, https_port, lan_ips):
     return server
 
 
-def get_local_endpoint(environment):
-    base_url = environment.get("LITERTLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-    parsed = urllib.parse.urlsplit(base_url)
-    if parsed.scheme != "http" or parsed.hostname not in LOOPBACK_HOSTS:
-        raise LauncherError(
-            "Launcher hanya memulai LiteRT-LM pada endpoint HTTP loopback. "
-            "Atur LITERTLM_BASE_URL ke http://127.0.0.1:<port>/v1."
-        )
-    if parsed.port is None:
-        raise LauncherError("LITERTLM_BASE_URL harus menyertakan port LiteRT-LM.")
-    return base_url, parsed.port
-
-
-def find_litert_executable(environment):
-    configured = environment.get("LITERTLM_EXECUTABLE", "").strip()
-    candidate = shutil.which(configured) if configured and not Path(configured).is_file() else configured
-    candidate = candidate or shutil.which("litert-lm")
-    if not candidate:
-        for path_candidate in (
-            Path("/Library/Frameworks/Python.framework/Versions/3.14/bin/litert-lm"),
-            Path("/opt/homebrew/bin/litert-lm"),
-            Path("/usr/local/bin/litert-lm"),
-            Path.home()
-            / "Library"
-            / "Application Support"
-            / "Gemma AI Gallery"
-            / "litert-lm-venv"
-            / "bin"
-            / "litert-lm",
-        ):
-            if path_candidate.is_file():
-                candidate = str(path_candidate)
-                break
-    if not candidate:
-        raise LauncherError(
-            "Executable `litert-lm` tidak ditemukan. Pasang LiteRT-LM atau "
-            "atur LITERTLM_EXECUTABLE di .env.local."
-        )
-    return str(Path(candidate).expanduser().resolve())
-
-
-def read_model_ids(url):
-    with urllib.request.urlopen(url, timeout=3) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-        raise LauncherError("Respons LiteRT-LM /v1/models tidak memiliki daftar model.")
-    return [
-        item["id"]
-        for item in payload["data"]
-        if isinstance(item, dict) and isinstance(item.get("id"), str)
-    ]
-
-
-def existing_backend_models(url, allow_empty=False):
-    try:
-        models = read_model_ids(url)
-    except urllib.error.HTTPError as error:
-        raise LauncherError(
-            f"Endpoint {url} merespons HTTP {error.code}, bukan API model LiteRT-LM."
-        ) from error
-    except urllib.error.URLError:
-        return None
-    except (TimeoutError, OSError, json.JSONDecodeError) as error:
-        raise LauncherError(f"Tidak dapat membaca model dari LiteRT-LM: {error}") from error
-    if not models and not allow_empty:
-        raise LauncherError(f"LiteRT-LM merespons di {url}, tetapi belum memiliki model aktif.")
-    return models
-
-
-def has_imported_models(executable):
-    result = subprocess.run(
-        [executable, "list"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    if result.returncode != 0:
-        detail = (result.stderr or result.stdout).strip()
-        raise LauncherError(
-            f"Tidak dapat memeriksa model LiteRT-LM: {detail or 'perintah list gagal.'}"
-        )
-    lines = result.stdout.splitlines()
-    header_index = next(
-        (index for index, line in enumerate(lines) if "MODIFIED" in line),
-        None,
-    )
-    return bool(header_index is not None and any(line.strip() for line in lines[header_index + 1 :]))
-
-
-def wait_for_models(process, url, timeout):
-    deadline = time.monotonic() + timeout
-    last_error = "server sedang memuat model"
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise LauncherError(
-                f"LiteRT-LM berhenti saat startup (exit code {process.returncode})."
-            )
-        try:
-            models = read_model_ids(url)
-            if models:
-                return models
-            last_error = "server belum melaporkan model aktif"
-        except urllib.error.HTTPError as error:
-            raise LauncherError(f"LiteRT-LM mengembalikan HTTP {error.code} pada {url}.") from error
-        except urllib.error.URLError as error:
-            last_error = str(error.reason)
-        except (TimeoutError, OSError, json.JSONDecodeError) as error:
-            last_error = str(error)
-        time.sleep(1)
-    raise LauncherError(f"LiteRT-LM belum siap setelah {timeout} detik: {last_error}")
-
-
 def stop_process(process):
     if process is None or process.poll() is not None:
         return
@@ -631,6 +513,15 @@ def find_npm():
 
 
 def run():
+    file_environment = read_project_env()
+    environment = {**file_environment, **os.environ}
+
+    def configured_port(name, default):
+        try:
+            return int(environment.get(name, default))
+        except ValueError as error:
+            raise LauncherError(f"{name} harus berupa nomor port.") from error
+
     parser = argparse.ArgumentParser(description="EduVis Chrome On-Device AI Studio Local & LAN Launcher")
     parser.add_argument(
         "--share",
@@ -647,141 +538,31 @@ def run():
         action="store_true",
         help="Paksa mode pengembangan (`next dev`) walau build produksi `.next` tersedia.",
     )
+    parser.add_argument("--port", type=int, default=configured_port("PORT", DEFAULT_WEB_PORT))
     parser.add_argument(
-        "--backend-only",
-        action="store_true",
-        help="Jalankan LiteRT-LM saja tanpa memulai server web.",
+        "--https-port",
+        type=int,
+        default=configured_port("EDUVIS_LAN_HTTPS_PORT", DEFAULT_HTTPS_PORT),
     )
-    parser.add_argument(
-        "--desktop-supervised",
-        action="store_true",
-        help="Terima permintaan shutdown melalui stdin untuk proses aplikasi desktop.",
-    )
-    parser.add_argument(
-        "--allow-missing-model",
-        action="store_true",
-        help="Jalankan antarmuka meskipun belum ada model LiteRT-LM yang diimpor.",
-    )
-    parser.add_argument(
-        "--web-only",
-        action="store_true",
-        help="Jalankan server web dan HTTPS LAN proxy tanpa memulai LiteRT-LM.",
-    )
-    parser.add_argument("--port", type=int, default=DEFAULT_WEB_PORT)
-    parser.add_argument("--https-port", type=int, default=DEFAULT_HTTPS_PORT)
     args = parser.parse_args()
 
-    file_environment = read_project_env()
-    environment = {**file_environment, **os.environ}
-    environment.setdefault("LITERTLM_BASE_URL", DEFAULT_BASE_URL)
+    environment.setdefault("EDUVIS_DATA_DIR", str(PROJECT_DIR / ".data"))
 
     # Ensure common macOS Node/Homebrew bins are on PATH when launched from Finder .app
     extra_paths = [] if os.name == "nt" else [
         "/opt/homebrew/bin",
         "/usr/local/bin",
-        "/Library/Frameworks/Python.framework/Versions/3.14/bin",
     ]
     current_path = environment.get("PATH", "")
     environment["PATH"] = os.pathsep.join([*extra_paths, current_path])
     environment["PORT"] = str(args.port)
-    environment["LITERT_LAN_HTTPS_PORT"] = str(args.https_port)
+    environment["EDUVIS_LAN_HTTPS_PORT"] = str(args.https_port)
 
-    share_enabled = args.share or environment.get("LITERT_NETWORK_SHARE", "1").strip() in (
+    share_enabled = args.share or environment.get("EDUVIS_NETWORK_SHARE", "1").strip() in (
         "1",
         "true",
         "yes",
     )
-
-    litert_process = None
-    models = []
-    if not args.web_only:
-        base_url, port = get_local_endpoint(environment)
-        models_url = f"{base_url}/models"
-
-        models = existing_backend_models(
-            models_url,
-            allow_empty=args.allow_missing_model,
-        )
-        if models == []:
-            print(
-                "[launcher] Belum ada model LiteRT-LM; antarmuka tetap akan dijalankan.",
-                flush=True,
-            )
-        elif models is None:
-            executable = find_litert_executable(environment)
-            version = subprocess.run(
-                [executable, "--version"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                check=False,
-            )
-            if version.returncode != 0:
-                raise LauncherError(f"LiteRT-LM executable tidak dapat dijalankan: {version.stderr.strip()}")
-
-            if args.allow_missing_model and not has_imported_models(executable):
-                print(
-                    "[launcher] Belum ada model LiteRT-LM; antarmuka tetap akan dijalankan.",
-                    flush=True,
-                )
-            else:
-                command = [executable, "serve", "--host", "127.0.0.1", "--port", str(port)]
-                config_dir = Path(environment.get("LITERT_LM_DIR", "~/.litert-lm")).expanduser()
-                config_path = config_dir / "config.json"
-                if config_path.is_file():
-                    command.extend(["--config", str(config_path)])
-
-                print(f"[launcher] Menjalankan {version.stdout.strip()} pada 127.0.0.1:{port}", flush=True)
-                litert_process = subprocess.Popen(command, cwd=PROJECT_DIR, env=environment)
-                try:
-                    timeout = int(environment.get("LITERTLM_STARTUP_TIMEOUT", "300"))
-                except ValueError as error:
-                    stop_process(litert_process)
-                    raise LauncherError("LITERTLM_STARTUP_TIMEOUT harus berupa angka detik.") from error
-                if timeout <= 0:
-                    stop_process(litert_process)
-                    raise LauncherError("LITERTLM_STARTUP_TIMEOUT harus lebih besar dari nol.")
-
-                try:
-                    models = wait_for_models(litert_process, models_url, timeout)
-                except LauncherError:
-                    stop_process(litert_process)
-                    raise
-                print(f"[launcher] Model siap: {', '.join(models)}", flush=True)
-        else:
-            print(f"[launcher] Memakai LiteRT-LM yang sudah berjalan: {', '.join(models)}", flush=True)
-
-        selected_model = environment.get("LITERTLM_MODEL", "").strip()
-        if selected_model and (models is None or selected_model not in models):
-            stop_process(litert_process)
-            available_models = ", ".join(models or [])
-            raise LauncherError(
-                f"Model '{selected_model}' tidak tersedia. Model terdaftar: {available_models}."
-            )
-
-    if args.backend_only:
-        if litert_process is None:
-            return 0
-        print("[launcher] LiteRT-LM aktif; menunggu aplikasi ditutup.", flush=True)
-        shutdown_requested = threading.Event()
-        if args.desktop_supervised:
-            def wait_for_shutdown_request():
-                try:
-                    for line in sys.stdin:
-                        if line.strip() == "EDUVIS_DESKTOP_SHUTDOWN":
-                            shutdown_requested.set()
-                            return
-                except OSError as error:
-                    print(f"[launcher] Tidak dapat membaca sinyal shutdown: {error}", file=sys.stderr)
-
-            threading.Thread(target=wait_for_shutdown_request, daemon=True).start()
-        try:
-            while not shutdown_requested.wait(3600):
-                pass
-        except KeyboardInterrupt:
-            return 0
-        finally:
-            stop_process(litert_process)
 
     bind_host = "127.0.0.1"
     lan_ips = get_lan_ipv4_addresses() if share_enabled else []
@@ -790,24 +571,20 @@ def run():
         try:
             https_server = start_https_lan_proxy(args.port, args.https_port, lan_ips)
         except LauncherError:
-            stop_process(litert_process)
             raise
 
-    standalone_server = environment.get("LITERT_NEXT_SERVER", "").strip()
+    standalone_server = environment.get("EDUVIS_NEXT_SERVER", "").strip()
     if standalone_server:
-        node = environment.get("LITERT_NODE_EXECUTABLE", "").strip() or shutil.which("node")
+        node = environment.get("EDUVIS_NODE_EXECUTABLE", "").strip() or shutil.which("node")
         if not node or not Path(node).is_file():
-            stop_process(litert_process)
             raise LauncherError("Runtime Node.js yang dibundel tidak ditemukan.")
         if not Path(standalone_server).is_file():
-            stop_process(litert_process)
             raise LauncherError("Server produksi Next.js yang dibundel tidak ditemukan.")
         use_prod = True
         npm_cmd = [node, standalone_server]
     else:
         npm = find_npm()
         if not npm:
-            stop_process(litert_process)
             raise LauncherError("npm tidak ditemukan di PATH.")
         use_prod = (
             (not args.dev)
@@ -839,9 +616,6 @@ def run():
             https_server.shutdown()
             https_server.server_close()
         stop_process(app_process)
-        stop_process(litert_process)
-        if litert_process:
-            print("[launcher] LiteRT-LM dihentikan.", flush=True)
 
 
 def main():

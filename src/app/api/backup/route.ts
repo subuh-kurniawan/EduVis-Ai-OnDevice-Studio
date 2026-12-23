@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="eduvis-litert-backup-${new Date().toISOString().slice(0, 10)}.json"`,
+        "Content-Disposition": `attachment; filename="eduvis-backup-${new Date().toISOString().slice(0, 10)}.json"`,
       },
     }),
     session.id,

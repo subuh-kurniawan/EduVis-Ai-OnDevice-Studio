@@ -1,7 +1,7 @@
 "use client";
 import { translateUi } from "@/lib/localization";
 
-import type { KnowledgeDocument, LiteRTStatus, ThreadFolder, ThreadSummary } from "@/lib/types";
+import type { KnowledgeDocument, OnDeviceAIStatus, ThreadFolder, ThreadSummary } from "@/lib/types";
 import { useState } from "react";
 import { DeveloperCard } from "./developer-card";
 import {
@@ -37,7 +37,7 @@ interface WorkspaceSidebarProps {
   onUploadDocClick: () => void;
   onUploadFolderClick?: () => void;
   onDeleteDocument: (id: string) => void;
-  status: LiteRTStatus | null;
+  status: OnDeviceAIStatus | null;
   onOpenStatus: () => void;
   onOpenCommandPalette: () => void;
   onOpenSettings: () => void;
@@ -229,13 +229,13 @@ export function WorkspaceSidebar({
               type="button"
               className="ws-status-chip"
               onClick={onOpenStatus}
-              aria-label={translateUi("Lihat status server LiteRT-LM lokal")}
+              aria-label={translateUi("Lihat status Chrome On-Device AI")}
               title={
                 status === null
-                  ? "Memeriksa LiteRT-LM..."
+                  ? "Memeriksa Chrome On-Device AI..."
                   : status.online
-                    ? `LiteRT-LM Aktif (${status.models.length} model) · 100% Lokal`
-                    : "LiteRT-LM Offline"
+                    ? `Chrome On-Device AI aktif (${status.models.length} fitur) · lokal`
+                    : "Chrome On-Device AI tidak tersedia"
               }
             >
               <span className={`ws-dot ${status?.online ? "ws-dot--online" : "ws-dot--offline"}`} />

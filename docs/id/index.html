@@ -50,7 +50,7 @@
           <h2>Ringkasan</h2>
           <p>EduVis On-Device menggabungkan antarmuka Next.js/React dengan <strong>Chrome Built-in On-Device AI</strong> (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>, dan <code>LanguageDetector</code>) yang berjalan langsung di browser Chrome Host. Melalui mekanisme <strong>Chrome Host LAN Relay</strong> (<code>/api/lan-relay</code>) dan proxy <strong>HTTPS LAN</strong> (port <code>3444</code>), klien seperti aplikasi native macOS (<code>EduVis On-Device.app</code>), HP, dan tablet di jaringan Wi-Fi yang sama dapat memakai model on-device dari Chrome Host.</p>
           <div class="callout"><strong>Catatan Chrome Host:</strong> Aplikasi native macOS (<code>EduVis On-Device.app</code>) memakai <code>WKWebView</code> sehingga membutuhkan tab Chrome Host yang terbuka pada <code>http://127.0.0.1:47832</code> (otomatis dibuka di background saat server mulai/restart).</div>
-          <p>Data thread, dokumen, memori, dan artefak workspace disimpan oleh aplikasi pada mesin yang menjalankan server. Pada konfigurasi lokal, basis data utama berada di <code>.data/litert-openui.db</code>; aplikasi desktop menyimpannya pada direktori data pengguna OS. Lindungi direktori ini seperti data pengguna lainnya.</p>
+          <p>Data thread, dokumen, memori, dan artefak workspace disimpan oleh aplikasi pada mesin yang menjalankan server. Pada konfigurasi lokal, basis data utama berada di <code>.data/eduvis.db</code>; aplikasi desktop menyimpannya pada direktori data pengguna OS. Lindungi direktori ini seperti data pengguna lainnya.</p>
         </section>
 
         <section id="keunggulan-chrome-ai">
@@ -60,7 +60,7 @@
           <p>Dari sisi argumen arsitektural, memilih backend Chrome On-Device AI memberikan empat keunggulan strategis yang sulit ditandingi oleh backend cloud maupun runtime lokal konvensional:</p>
           <ul>
             <li><strong>Kedaulatan data penuh tanpa biaya token:</strong> Seluruh prompt, dokumen sensitif, gambar, dan riwayat percakapan diproses di perangkat atau jaringan Wi-Fi Anda sendiri—tanpa API key berbayar, tanpa kuota bulanan, dan tanpa kebocoran data ke server pihak ketiga.</li>
-            <li><strong>Nol friksi instalasi runtime AI:</strong> Tidak perlu kompilasi server model tambahan untuk memulai; cukup jalankan <code>Start OpenUi-Ondevice.command</code> dan browser Chrome langsung menjadi host inferensi siap pakai.</li>
+            <li><strong>Nol friksi instalasi runtime AI:</strong> Tidak perlu kompilasi server model tambahan untuk memulai; cukup jalankan <code>Start EduVis.command</code> dan browser Chrome langsung menjadi host inferensi siap pakai.</li>
             <li><strong>Multimodal dan kesadaran bahasa yang menyatu:</strong> Pemrosesan dokumen lokal, analisis gambar, hingga deteksi bahasa otomatis pasca-dikte bekerja dalam satu ekosistem browser yang kohesif dengan latensi respons yang sangat rendah.</li>
             <li><strong>Efek pengganda melalui Chrome Host LAN Relay:</strong> Satu Mac dengan Chrome Host dapat membagikan kemampuan AI on-device-nya lewat proxy HTTPS (<code>3444</code>) dan QR Code ke <code>EduVis On-Device.app</code>, HP, maupun tablet di Wi-Fi yang sama—sehingga perangkat klien ringan pun ikut menikmati kecerdasan lokal tanpa harus mengunduh model sendiri.</li>
           </ul>
@@ -100,7 +100,7 @@
             <li>Browser Chrome Host, aplikasi native macOS (<code>EduVis On-Device.app</code>), atau browser HP/tablet di LAN memuat UI Next.js.</li>
             <li>Pada Chrome Host, <code>chromeOnDeviceFetch</code> meneruskan prompt dan lampiran multimodal langsung ke Chrome Built-in AI (<code>window.LanguageModel</code>, <code>Summarizer</code>, <code>Writer</code>).</li>
             <li>Klien tanpa Built-in AI (seperti <code>WKWebView</code> macOS atau browser HP) mengirim permintaan lewat <code>/api/lan-relay</code> yang diproses oleh worker Chrome Host.</li>
-            <li>Workspace menyimpan thread, dokumen RAG, memori, dan artefak secara lokal di SQLite (<code>.data/litert-openui.db</code>).</li>
+            <li>Workspace menyimpan thread, dokumen RAG, memori, dan artefak secara lokal di SQLite (<code>.data/eduvis.db</code>).</li>
             <li>Endpoint SSE (<code>/api/events</code>) menyiarkan pembaruan sinkronisasi real-time antar tab dan perangkat.</li>
             <li>Proxy HTTPS LAN (<code>scripts/start_local.py</code>, port <code>3444</code>) menyediakan Secure Context agar kamera, mikrofon, dan Wake Lock berjalan di perangkat mobile.</li>
           </ol>
@@ -112,7 +112,7 @@
           <table>
             <thead><tr><th>Komponen</th><th>Kapan dibutuhkan</th><th>Catatan</th></tr></thead>
             <tbody>
-              <tr><td>Google Chrome (Dev / Canary / 138+)</td><td>Host inferensi Chrome On-Device AI</td><td>Flag Built-in AI &amp; WebGPU diaktifkan otomatis oleh <code>Start OpenUi-Ondevice.command</code>.</td></tr>
+              <tr><td>Google Chrome (Dev / Canary / 138+)</td><td>Host inferensi Chrome On-Device AI</td><td>Flag Built-in AI &amp; WebGPU diaktifkan otomatis oleh <code>Start EduVis.command</code>.</td></tr>
               <tr><td>Node.js dan npm</td><td>Pengembangan/build web</td><td>Gunakan lockfile dengan <code>npm ci</code>.</td></tr>
               <tr><td>macOS 13 Ventura+ + Xcode CLT</td><td>Build native/portable macOS</td><td>Build mengikuti arsitektur host: Apple Silicon <code>arm64</code> atau Intel <code>x64</code>.</td></tr>
               <tr><td>Windows atau Linux x64</td><td>Build aplikasi desktop/portable</td><td>Jalankan build pada OS target; tersedia installer dan paket portable.</td></tr>
@@ -124,7 +124,7 @@
         <section id="mulai">
           <h2>Mulai cepat</h2>
           <h3>Peluncur 1-Klik macOS (Chrome + HTTPS LAN)</h3>
-          <pre><code>./"Start OpenUi-Ondevice.command"</code></pre>
+          <pre><code>./"Start EduVis.command"</code></pre>
           <p>Skrip ini menjalankan server Next.js di <code>http://127.0.0.1:47832</code> beserta proxy HTTPS LAN di port <code>3444</code> (<code>scripts/start_local.py --share --dev --web-only</code>). Pada pemakaian pertama atau saat flag/model Chrome belum siap, <code>scripts/ensure_chrome_requirements.sh</code> otomatis mengaktifkan flag di <code>Local State</code> Chrome dan membuka <code>/cek-requirement-chrome.html?autodownload=1</code> untuk memicu unduhan model.</p>
           <h3>Menjalankan web app manual</h3>
           <pre><code>npm ci
@@ -153,19 +153,19 @@ npm run desktop:dev</code></pre>
 npm run desktop:package</code></pre>
           <p>Untuk AppImage portable, gunakan <code>npm run build:portable</code>. Build harus dijalankan di OS target. Workflow berjalan otomatis saat push ke <code>main</code> yang mengubah source terkait, atau dapat dijalankan manual. Buka workflow <a href="https://github.com/subuh-kurniawan/EduVis-Ai-OnDevice-Studio/actions/workflows/desktop-build.yml">Build Windows and Linux desktop apps</a> di GitHub Actions untuk mengunduh artefak Windows/Linux; artefak tersedia selama 30 hari.</p>
           <p>Untuk distribusi lintas pengguna, build macOS membutuhkan penandatanganan dan notarization sesuai kebutuhan Apple. Build Windows/Linux dan paket macOS merupakan target terpisah.</p>
-          <p>Pada penggunaan pertama melalui <code>Start OpenUi-Ondevice.command</code>, skrip <code>scripts/ensure_chrome_requirements.sh</code> otomatis memeriksa flag Built-in AI di <code>Local State</code> Chrome dan keberadaan bobot model on-device (<code>OptGuideOnDeviceModel</code>). Jika belum siap, halaman <code>/cek-requirement-chrome.html?autodownload=1</code> langsung dibuka untuk mengunduh model secara otomatis.</p>
-          <p>Setup TTS/ASR juga opsional dan meminta konfirmasi sebelum mengunduh dependensi Python. Python 3.11 diperlukan. Source dan model pihak ketiga tidak dikemas atau diunduh aplikasi. Tinjau lisensi upstream, salin aset ke folder yang dibuka melalui <strong>Runtime lokal → Buka folder data TTS/ASR</strong>, lalu pilih <strong>Siapkan TTS/ASR lokal</strong>. Virtual environment TTS disimpan di direktori data pengguna.</p>
+          <p>Pada penggunaan pertama melalui <code>Start EduVis.command</code>, skrip <code>scripts/ensure_chrome_requirements.sh</code> otomatis memeriksa flag Built-in AI di <code>Local State</code> Chrome dan keberadaan bobot model on-device (<code>OptGuideOnDeviceModel</code>). Jika belum siap, halaman <code>/cek-requirement-chrome.html?autodownload=1</code> langsung dibuka untuk mengunduh model secara otomatis.</p>
+          <p>Setup TTS/ASR juga opsional dan meminta konfirmasi sebelum mengunduh dependensi Python. Python 3.11 diperlukan. Source dan model pihak ketiga tidak dikemas atau diunduh aplikasi. Tinjau lisensi upstream, salin aset ke folder yang dibuka melalui <strong>Audio Lokal → Buka folder data TTS/ASR</strong>, lalu pilih <strong>Siapkan TTS/ASR lokal</strong>. Virtual environment TTS disimpan di direktori data pengguna.</p>
         </section>
 
         <section id="konfigurasi">
           <h2>Konfigurasi runtime</h2>
           <p>Inferensi utama berjalan langsung melalui <strong>Chrome Built-in On-Device AI</strong> (tanpa API key maupun server LLM eksternal). Untuk menyesuaikan port server lokal, berbagi HTTPS LAN, atau direktori data TTS, Anda dapat menyalin <code>.env.example</code> ke <code>.env.local</code> (diabaikan Git):</p>
           <pre><code>          PORT=47832
-          LITERT_LAN_HTTPS_PORT=3444
-LITERT_NETWORK_SHARE=1
+          EDUVIS_LAN_HTTPS_PORT=3444
+EDUVIS_NETWORK_SHARE=1
 # Opsional (untuk TTS/ASR neural lokal):
-# LITERT_TTS_PORT=18766
-# LITERT_TTS_DATA_DIR=/path/ke/tts_engine</code></pre>
+# EDUVIS_TTS_PORT=18766
+# EDUVIS_TTS_DATA_DIR=/path/ke/tts_engine</code></pre>
           <p>Pengaturan flag Chrome Built-in AI dikelola otomatis oleh <code>scripts/ensure_chrome_requirements.sh</code> dan status seluruh API dapat diperiksa kapan saja melalui <code>/cek-requirement-chrome.html</code>.</p>
           <h3>Data lokal</h3>
           <p>Basis data workspace dan indeks runtime berada di direktori data lokal. Buat backup hanya dengan mekanisme yang sesuai, batasi akses file backup, dan jangan commit backup pengguna ke repository.</p>
@@ -204,7 +204,7 @@ npm run build</code></pre>
         <section id="troubleshooting">
           <h2>Pemecahan masalah</h2>
           <h3>Chrome Built-in AI tidak terdeteksi / status unavailable</h3>
-          <ul><li>Jalankan lewat <code>Start OpenUi-Ondevice.command</code> agar flag di <code>Local State</code> diaktifkan dan <code>/cek-requirement-chrome.html</code> terbuka.</li><li>Pastikan halaman diakses lewat <code>http://127.0.0.1:47832</code>, <code>localhost</code>, atau <code>https://&lt;IP-LAN&gt;:3444</code>.</li><li>Pantau status pengunduhan bobot model di <code>chrome://on-device-internals</code>.</li></ul>
+          <ul><li>Jalankan lewat <code>Start EduVis.command</code> agar flag di <code>Local State</code> diaktifkan dan <code>/cek-requirement-chrome.html</code> terbuka.</li><li>Pastikan halaman diakses lewat <code>http://127.0.0.1:47832</code>, <code>localhost</code>, atau <code>https://&lt;IP-LAN&gt;:3444</code>.</li><li>Pantau status pengunduhan bobot model di <code>chrome://on-device-internals</code>.</li></ul>
           <h3>Renderer visual tidak muncul</h3>
           <ul><li>Pastikan aset yang diperlukan tersedia di <code>public/vendor/</code>.</li><li>Periksa Console dan Network browser untuk error pemuatan asset.</li><li>Pastikan sumber Mermaid/Chart.js/TeX valid dan tidak terlalu besar.</li></ul>
           <h3>TTS atau kamera/mikrofon gagal</h3>
@@ -262,10 +262,6 @@ npm run build</code></pre>
             <a class="project-card" href="https://subuh-kurniawan.github.io/Ultimate-Network-Tool/" target="_blank" rel="noopener noreferrer">
               <span class="project-type">Live project</span><h3>Ultimate Network Tool</h3>
               <p>Toolkit Python lintas platform untuk pemetaan jaringan dan diagnostik.</p><span class="project-open">Buka proyek ↗</span>
-            </a>
-            <a class="project-card" href="https://github.com/subuh-kurniawan/litert-lm-WebAssembly" target="_blank" rel="noopener noreferrer">
-              <span class="project-type">GitHub repository</span><h3>Gemma 4 Web Chat</h3>
-              <p>Jalankan model Gemma 4 di browser menggunakan MediaPipe dan WebAssembly.</p><span class="project-open">Lihat repository ↗</span>
             </a>
           </div>
         </section>

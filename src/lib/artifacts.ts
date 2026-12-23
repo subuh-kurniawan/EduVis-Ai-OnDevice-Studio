@@ -202,7 +202,7 @@ export function exportThreadAsMarkdown(
   ];
 
   for (const msg of messages) {
-    const roleLabel = msg.role === "user" ? "## Pengguna" : "## Asisten LiteRT-LM";
+    const roleLabel = msg.role === "user" ? "## Pengguna" : "## Asisten Chrome On-Device AI";
     lines.push(roleLabel);
     if (msg.metrics) {
       lines.push(

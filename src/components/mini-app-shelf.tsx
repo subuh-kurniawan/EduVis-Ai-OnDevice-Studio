@@ -15,7 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshIcon, SparklesIcon, TrashIcon } from "./icons";
 
-export const MINI_APPS_UPDATED_EVENT = "litert:mini-apps-updated";
+export const MINI_APPS_UPDATED_EVENT = "eduvis:mini-apps-updated";
 
 interface MiniAppShelfProps {
   threadId: string | null;

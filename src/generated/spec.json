@@ -1903,7 +1903,7 @@
       }
     }
   },
-  "id": "litert-studio-openui",
+  "id": "eduvis-studio-openui",
   "promptOptions": {
     "bindings": true,
     "toolCalls": true,

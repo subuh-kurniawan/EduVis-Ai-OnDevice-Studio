@@ -13,15 +13,15 @@ export const runtime = "nodejs";
 const execFileAsync = promisify(execFile);
 
 const LOCAL_TTS_CODE_DIR = path.join(process.cwd(), "tts_engine");
-const LOCAL_TTS_DIR = process.env.LITERT_TTS_DATA_DIR?.trim()
-  ? path.resolve(process.env.LITERT_TTS_DATA_DIR)
+const LOCAL_TTS_DIR = process.env.EDUVIS_TTS_DATA_DIR?.trim()
+  ? path.resolve(process.env.EDUVIS_TTS_DATA_DIR)
   : LOCAL_TTS_CODE_DIR;
 const LOCAL_TTS_SCRIPT = path.join(LOCAL_TTS_CODE_DIR, "tts_server.py");
 const LOCAL_TTS_SETUP_SCRIPT = path.join(process.cwd(), "scripts", "setup_local_tts.py");
 const LOCAL_TTS_REQUIREMENTS = path.join(LOCAL_TTS_CODE_DIR, "requirements-live.txt");
 const LOCAL_TTS_BOOTSTRAP_PYTHON =
-  process.env.LITERT_TTS_BOOTSTRAP_PYTHON?.trim() || "python3.11";
-const LOCAL_TTS_PORT = Number(process.env.LITERT_TTS_PORT || 18766);
+  process.env.EDUVIS_TTS_BOOTSTRAP_PYTHON?.trim() || "python3.11";
+const LOCAL_TTS_PORT = Number(process.env.EDUVIS_TTS_PORT || 18766);
 const LOCAL_TTS_IDLE_TIMEOUT_MS = 120_000;
 const TTS_SETUP_REQUIRED_FILES = [
   "models/piper/id_ID-news_tts-medium-q8.onnx",
@@ -40,13 +40,13 @@ interface TtsSetupStatus {
 }
 
 declare global {
-  var __litertTtsSetupProc: ChildProcess | undefined;
-  var __litertTtsSetupStatus: TtsSetupStatus | undefined;
+  var __eduvisTtsSetupProc: ChildProcess | undefined;
+  var __eduvisTtsSetupStatus: TtsSetupStatus | undefined;
 }
 
 function resolveTtsPythonExecutable(): string | null {
   const candidates = [
-    process.env.LITERT_TTS_PYTHON,
+    process.env.EDUVIS_TTS_PYTHON,
     path.join(LOCAL_TTS_DIR, ".venv_tts", "Scripts", "python.exe"),
     path.join(LOCAL_TTS_DIR, ".venv_tts", "bin", "python3"),
     path.join(LOCAL_TTS_DIR, ".venv_tts", "bin", "python"),
@@ -75,7 +75,7 @@ function getTtsSetupStatus(): TtsSetupStatus {
     return { state: "completed", message: "Neural TTS siap digunakan." };
   }
   return (
-    globalThis.__litertTtsSetupStatus ?? {
+    globalThis.__eduvisTtsSetupStatus ?? {
       state: "idle",
       message: "Neural TTS belum dipasang.",
     }
@@ -90,25 +90,25 @@ function startTtsSetup(): TtsSetupStatus {
     throw new Error("Paket setup Neural TTS tidak lengkap.");
   }
   if (
-    globalThis.__litertTtsSetupProc &&
-    globalThis.__litertTtsSetupProc.exitCode === null
+    globalThis.__eduvisTtsSetupProc &&
+    globalThis.__eduvisTtsSetupProc.exitCode === null
   ) {
     return getTtsSetupStatus();
   }
 
-  globalThis.__litertTtsSetupStatus = {
+  globalThis.__eduvisTtsSetupStatus = {
     state: "running",
     message: "Memulai pemasangan Neural TTS...",
   };
   const setupEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    LITERT_TTS_DATA_DIR: LOCAL_TTS_DIR,
-    LITERT_TTS_REQUIREMENTS_FILE: LOCAL_TTS_REQUIREMENTS,
+    EDUVIS_TTS_DATA_DIR: LOCAL_TTS_DIR,
+    EDUVIS_TTS_REQUIREMENTS_FILE: LOCAL_TTS_REQUIREMENTS,
   };
   delete setupEnv.PYTHONPATH;
   delete setupEnv.PYTHONHOME;
-  if (process.env.LITERT_TTS_PYTHONHOME) {
-    setupEnv.PYTHONHOME = process.env.LITERT_TTS_PYTHONHOME;
+  if (process.env.EDUVIS_TTS_PYTHONHOME) {
+    setupEnv.PYTHONHOME = process.env.EDUVIS_TTS_PYTHONHOME;
   }
 
   try {
@@ -121,15 +121,15 @@ function startTtsSetup(): TtsSetupStatus {
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
-    globalThis.__litertTtsSetupProc = child;
+    globalThis.__eduvisTtsSetupProc = child;
     let outputTail = "";
     let settled = false;
     const finish = (state: TtsSetupState, message: string) => {
       if (settled) return;
       settled = true;
-      globalThis.__litertTtsSetupStatus = { state, message };
-      if (globalThis.__litertTtsSetupProc === child) {
-        globalThis.__litertTtsSetupProc = undefined;
+      globalThis.__eduvisTtsSetupStatus = { state, message };
+      if (globalThis.__eduvisTtsSetupProc === child) {
+        globalThis.__eduvisTtsSetupProc = undefined;
       }
     };
     const captureOutput = (chunk: Buffer | string, isError: boolean) => {
@@ -141,7 +141,7 @@ function startTtsSetup(): TtsSetupStatus {
         .filter(Boolean)
         .at(-1);
       if (latestLine && !settled) {
-        globalThis.__litertTtsSetupStatus = {
+        globalThis.__eduvisTtsSetupStatus = {
           state: "running",
           message: latestLine.slice(-400),
         };
@@ -173,7 +173,7 @@ function startTtsSetup(): TtsSetupStatus {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Tidak dapat memulai setup Neural TTS.";
-    globalThis.__litertTtsSetupStatus = { state: "failed", message };
+    globalThis.__eduvisTtsSetupStatus = { state: "failed", message };
     throw new Error(message);
   }
 
@@ -290,12 +290,12 @@ function getBundledNeuralSpeakers(): LocalSpeakerOption[] {
 }
 
 declare global {
-  var __litertManagedTtsProc: ChildProcess | undefined;
-  var __litertTtsIdleTimer: NodeJS.Timeout | undefined;
-  var __litertTtsActiveRequests: number | undefined;
-  var __litertTtsStopPromise: Promise<void> | undefined;
-  var __litertTtsStartPromise: Promise<void> | undefined;
-  var __litertTtsLock: Promise<unknown> | undefined;
+  var __eduvisManagedTtsProc: ChildProcess | undefined;
+  var __eduvisTtsIdleTimer: NodeJS.Timeout | undefined;
+  var __eduvisTtsActiveRequests: number | undefined;
+  var __eduvisTtsStopPromise: Promise<void> | undefined;
+  var __eduvisTtsStartPromise: Promise<void> | undefined;
+  var __eduvisTtsLock: Promise<unknown> | undefined;
 }
 
 export interface LocalSpeakerOption {
@@ -402,28 +402,28 @@ async function probeNeuralTtsServer(): Promise<{
 
 function withTtsLock<T>(task: () => Promise<T>): Promise<T> {
   const releaseLock = async () => {
-    globalThis.__litertTtsLock = undefined;
+    globalThis.__eduvisTtsLock = undefined;
   };
-  const previous = globalThis.__litertTtsLock;
+  const previous = globalThis.__eduvisTtsLock;
   const acquire = (previous ?? Promise.resolve()).then(() => task()).finally(releaseLock);
-  globalThis.__litertTtsLock = acquire;
+  globalThis.__eduvisTtsLock = acquire;
   return acquire;
 }
 
 async function ensureNeuralTtsProcess(): Promise<void> {
   await withTtsLock(async (): Promise<void> => {
-    if (globalThis.__litertTtsStartPromise) {
-      return globalThis.__litertTtsStartPromise;
+    if (globalThis.__eduvisTtsStartPromise) {
+      return globalThis.__eduvisTtsStartPromise;
     }
 
     const startTask = (async () => {
-      if (globalThis.__litertTtsStopPromise) {
-        await globalThis.__litertTtsStopPromise;
+      if (globalThis.__eduvisTtsStopPromise) {
+        await globalThis.__eduvisTtsStopPromise;
       }
 
       const existing = await probeNeuralTtsServer();
-      if (globalThis.__litertTtsStopPromise) {
-        await globalThis.__litertTtsStopPromise;
+      if (globalThis.__eduvisTtsStopPromise) {
+        await globalThis.__eduvisTtsStopPromise;
       } else if (existing.online) {
         return;
       }
@@ -438,18 +438,18 @@ async function ensureNeuralTtsProcess(): Promise<void> {
         );
       }
 
-      if (!globalThis.__litertManagedTtsProc || globalThis.__litertManagedTtsProc.exitCode !== null) {
+      if (!globalThis.__eduvisManagedTtsProc || globalThis.__eduvisManagedTtsProc.exitCode !== null) {
         const ttsEnv: NodeJS.ProcessEnv = {
           ...process.env,
-          LITERT_TTS_PORT: String(LOCAL_TTS_PORT),
+          EDUVIS_TTS_PORT: String(LOCAL_TTS_PORT),
           PYTHONDONTWRITEBYTECODE: "1",
-          LITERT_TTS_DATA_DIR: LOCAL_TTS_DIR,
+          EDUVIS_TTS_DATA_DIR: LOCAL_TTS_DIR,
         };
-        if (process.env.LITERT_TTS_PYTHONHOME) {
-          ttsEnv.PYTHONHOME = process.env.LITERT_TTS_PYTHONHOME;
+        if (process.env.EDUVIS_TTS_PYTHONHOME) {
+          ttsEnv.PYTHONHOME = process.env.EDUVIS_TTS_PYTHONHOME;
         }
-        if (process.env.LITERT_TTS_PYTHONPATH) {
-          ttsEnv.PYTHONPATH = process.env.LITERT_TTS_PYTHONPATH;
+        if (process.env.EDUVIS_TTS_PYTHONPATH) {
+          ttsEnv.PYTHONPATH = process.env.EDUVIS_TTS_PYTHONPATH;
         }
         const child = spawn(/*turbopackIgnore: true*/ ttsPython, [LOCAL_TTS_SCRIPT], {
           cwd: LOCAL_TTS_DIR,
@@ -458,49 +458,49 @@ async function ensureNeuralTtsProcess(): Promise<void> {
           detached: true,
         });
         child.unref();
-        globalThis.__litertManagedTtsProc = child;
+        globalThis.__eduvisManagedTtsProc = child;
         child.once("exit", () => {
-          if (globalThis.__litertManagedTtsProc === child) {
-            globalThis.__litertManagedTtsProc = undefined;
+          if (globalThis.__eduvisManagedTtsProc === child) {
+            globalThis.__eduvisManagedTtsProc = undefined;
           }
         });
       }
     })().finally(() => {
-      if (globalThis.__litertTtsStartPromise === startTask) {
-        globalThis.__litertTtsStartPromise = undefined;
+      if (globalThis.__eduvisTtsStartPromise === startTask) {
+        globalThis.__eduvisTtsStartPromise = undefined;
       }
     });
 
-    globalThis.__litertTtsStartPromise = startTask;
+    globalThis.__eduvisTtsStartPromise = startTask;
     return startTask;
   });
 }
 
 function acquireNeuralTtsRequest(): () => void {
-  if (globalThis.__litertTtsIdleTimer) {
-    clearTimeout(globalThis.__litertTtsIdleTimer);
-    globalThis.__litertTtsIdleTimer = undefined;
+  if (globalThis.__eduvisTtsIdleTimer) {
+    clearTimeout(globalThis.__eduvisTtsIdleTimer);
+    globalThis.__eduvisTtsIdleTimer = undefined;
   }
-  globalThis.__litertTtsActiveRequests = (globalThis.__litertTtsActiveRequests ?? 0) + 1;
+  globalThis.__eduvisTtsActiveRequests = (globalThis.__eduvisTtsActiveRequests ?? 0) + 1;
   let released = false;
 
   return () => {
     if (released) return;
     released = true;
-    globalThis.__litertTtsActiveRequests = Math.max(
+    globalThis.__eduvisTtsActiveRequests = Math.max(
       0,
-      (globalThis.__litertTtsActiveRequests ?? 1) - 1,
+      (globalThis.__eduvisTtsActiveRequests ?? 1) - 1,
     );
-    if (globalThis.__litertTtsActiveRequests > 0) return;
+    if (globalThis.__eduvisTtsActiveRequests > 0) return;
 
-    const child = globalThis.__litertManagedTtsProc;
+    const child = globalThis.__eduvisManagedTtsProc;
     if (!child || child.exitCode !== null) return;
 
-    globalThis.__litertTtsIdleTimer = setTimeout(() => {
-      globalThis.__litertTtsIdleTimer = undefined;
+    globalThis.__eduvisTtsIdleTimer = setTimeout(() => {
+      globalThis.__eduvisTtsIdleTimer = undefined;
       if (
-        globalThis.__litertTtsActiveRequests !== 0 ||
-        globalThis.__litertManagedTtsProc !== child ||
+        globalThis.__eduvisTtsActiveRequests !== 0 ||
+        globalThis.__eduvisManagedTtsProc !== child ||
         child.exitCode !== null
       ) {
         return;
@@ -510,22 +510,22 @@ function acquireNeuralTtsRequest(): () => void {
       const stopPromise = new Promise<void>((resolve) => {
         resolveStop = resolve;
       });
-      globalThis.__litertTtsStopPromise = stopPromise;
+      globalThis.__eduvisTtsStopPromise = stopPromise;
       child.once("exit", () => {
-        if (globalThis.__litertManagedTtsProc === child) {
-          globalThis.__litertManagedTtsProc = undefined;
+        if (globalThis.__eduvisManagedTtsProc === child) {
+          globalThis.__eduvisManagedTtsProc = undefined;
         }
-        if (globalThis.__litertTtsStopPromise === stopPromise) {
-          globalThis.__litertTtsStopPromise = undefined;
+        if (globalThis.__eduvisTtsStopPromise === stopPromise) {
+          globalThis.__eduvisTtsStopPromise = undefined;
         }
         resolveStop();
       });
       if (!child.kill("SIGTERM")) {
-        globalThis.__litertTtsStopPromise = undefined;
+        globalThis.__eduvisTtsStopPromise = undefined;
         resolveStop();
       }
     }, LOCAL_TTS_IDLE_TIMEOUT_MS);
-    globalThis.__litertTtsIdleTimer.unref();
+    globalThis.__eduvisTtsIdleTimer.unref();
   };
 }
 
@@ -577,7 +577,7 @@ async function synthesizeWithMacosSay(text: string, voiceName: string, speed: nu
   }
   const safeVoice = /^[A-Za-z0-9 _-]+$/.test(voiceName) ? voiceName : "Damayanti";
   const rateWpm = Math.round(Math.min(300, Math.max(110, 185 * speed)));
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "litert-say-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "eduvis-say-"));
   const aiffPath = path.join(tmpDir, "out.aiff");
   const wavPath = path.join(tmpDir, "out.wav");
 

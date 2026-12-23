@@ -4,7 +4,6 @@ import Cocoa
 import CoreImage
 import Darwin
 import Speech
-import UniformTypeIdentifiers
 import WebKit
 
 // MARK: - Network Discovery & CoreImage QR Helper
@@ -580,9 +579,14 @@ private enum NativeLayout {
 }
 
 private enum MainToolbarItemID {
-    static let status = NSToolbarItem.Identifier("LiteRTStudioStatusItem")
-    static let brand = NSToolbarItem.Identifier("LiteRTStudioBrandItem")
-    static let actions = NSToolbarItem.Identifier("LiteRTStudioActionsItem")
+    static let status = NSToolbarItem.Identifier("EduVisStudioStatusItem")
+    static let brand = NSToolbarItem.Identifier("EduVisStudioBrandItem")
+    static let actions = NSToolbarItem.Identifier("EduVisStudioActionsItem")
+}
+
+private struct ManagedLauncherRecord: Codable {
+    let pid: Int32
+    let scriptPath: String
 }
 
 @MainActor
@@ -625,6 +629,17 @@ final class AppDelegate: NSObject,
     private var statusMenuRestartItem: NSMenuItem?
     private var statusMenuStopItem: NSMenuItem?
     private var backendProcess: Process?
+    private var lastLauncherError: String?
+    private var launcherScriptPath: String {
+        URL(fileURLWithPath: projectDir)
+            .appendingPathComponent("scripts/start_local.py")
+            .standardizedFileURL.path
+    }
+    private var managedLauncherPIDFileURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("EduVis Chrome On-Device AI Studio", isDirectory: true)
+            .appendingPathComponent("managed-launcher.json")
+    }
     private var readinessTimer: Timer?
     private var hasLoadedMainApp = false
     private var hasAutoLaunchedChromeHost = false
@@ -634,16 +649,13 @@ final class AppDelegate: NSObject,
     private var nativeSpeechSilenceTimer: Timer?
     private var nativeSpeechLatestText: String = ""
     private var nativeSpeechStopping = false
-    private var hasCheckedPortableModels = false
     private var hasManagedLauncher = false
-    private var backendOnlyLauncher = false
     private var serviceStatusPanel: NSPanel?
     private var serviceHTTPLabel: NSTextField?
     private var serviceHTTPSLabel: NSTextField?
     private var serviceLauncherLabel: NSTextField?
     private var serviceNetworkLabel: NSTextField?
     private var serviceTelemetryLabel: NSTextField?
-    private var serviceModelsLabel: NSTextField?
     private var globalHotKeyRef: EventHotKeyRef?
     private var globalHotKeyHandler: EventHandlerRef?
     private var serviceUpdatedLabel: NSTextField?
@@ -686,7 +698,7 @@ final class AppDelegate: NSObject,
 
     override init() {
         let info = Bundle.main.infoDictionary ?? [:]
-        let isPortableBundle = info["LiteRTPortableBundle"] as? Bool == true
+        let isPortableBundle = info["EduVisPortableBundle"] as? Bool == true
         let resourcesURL = Bundle.main.resourceURL
             ?? Bundle.main.bundleURL.appendingPathComponent("Contents/Resources", isDirectory: true)
         let frameworksURL = Bundle.main.privateFrameworksURL
@@ -696,13 +708,13 @@ final class AppDelegate: NSObject,
         self.frameworksDir = frameworksURL
         self.projectDir = isPortableBundle
             ? resourcesURL.appendingPathComponent("app", isDirectory: true).path
-            : ((info["LiteRTProjectDirectory"] as? String) ?? FileManager.default.currentDirectoryPath)
+            : ((info["EduVisProjectDirectory"] as? String) ?? FileManager.default.currentDirectoryPath)
         self.pythonExec = isPortableBundle
             ? frameworksURL
-                .appendingPathComponent("Python.framework/Versions/3.14/bin/python3.14").path
-            : ((info["LiteRTPythonExecutable"] as? String) ?? "/usr/bin/python3")
-        self.webPort = (info["LiteRTWebPort"] as? Int) ?? 47832
-        self.httpsPort = (info["LiteRTHttpsPort"] as? Int) ?? 3444
+                .appendingPathComponent("Python311.framework/Versions/3.11/bin/python3.11").path
+            : ((info["EduVisPythonExecutable"] as? String) ?? "/usr/bin/python3")
+        self.webPort = (info["EduVisWebPort"] as? Int) ?? 47832
+        self.httpsPort = (info["EduVisHttpsPort"] as? Int) ?? 3444
         super.init()
     }
 
@@ -777,7 +789,7 @@ final class AppDelegate: NSObject,
     }
 
     /// Menangani file gambar atau teks/kode yang di-drop ke ikon aplikasi di Dock macOS
-    /// dan langsung meneruskannya ke WebView melalui bridge `__litertQuickAsk`.
+    /// dan langsung meneruskannya ke WebView melalui bridge `__eduvisQuickAsk`.
     private func handleDroppedFileURL(_ url: URL) {
         let ext = url.pathExtension.lowercased()
         let fileName = url.lastPathComponent
@@ -813,8 +825,8 @@ final class AppDelegate: NSObject,
         let js = """
         (function(){
           const payload = \(jsonStr);
-          if (typeof window.__litertQuickAsk === 'function') {
-            window.__litertQuickAsk(payload);
+          if (typeof window.__eduvisQuickAsk === 'function') {
+            window.__eduvisQuickAsk(payload);
           }
         })();
         """
@@ -848,14 +860,6 @@ final class AppDelegate: NSObject,
         let appMenu = NSMenu(title: "EduVis Chrome On-Device AI Studio")
         appMenu.addItem(withTitle: "Tentang EduVis Chrome On-Device AI Studio", action: #selector(showAbout), keyEquivalent: "")
         appMenu.addItem(.separator())
-        if portableBundle {
-            let importModelItem = appMenu.addItem(
-                withTitle: "Impor Model LiteRT-LM...",
-                action: #selector(importModelFromMenu),
-                keyEquivalent: ""
-            )
-            importModelItem.target = self
-        }
         appMenu.addItem(withTitle: "Quick Ask Floating HUD...", action: #selector(openQuickAskPanel), keyEquivalent: "K")
         appMenu.addItem(withTitle: "Command Palette AI...", action: #selector(triggerWebCommandPalette), keyEquivalent: "k")
         appMenu.addItem(withTitle: "Tangkap Area Layar → Vision...", action: #selector(captureScreenToVision), keyEquivalent: "S")
@@ -961,14 +965,6 @@ final class AppDelegate: NSObject,
         statusMenuStopItem?.target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Tampilkan EduVis Chrome On-Device AI Studio", action: #selector(showMainWindow), keyEquivalent: "")
-        if portableBundle {
-            let importModelItem = menu.addItem(
-                withTitle: "Impor Model LiteRT-LM...",
-                action: #selector(importModelFromMenu),
-                keyEquivalent: ""
-            )
-            importModelItem.target = self
-        }
         menu.addItem(withTitle: "Quick Ask Liquid Glass HUD (⌥Space / ⌘⇧K)", action: #selector(openQuickAskPanel), keyEquivalent: "")
         menu.addItem(withTitle: "Tanya dari Clipboard Sekarang...", action: #selector(askClipboardNow), keyEquivalent: "")
         menu.addItem(withTitle: "Ringkas Clipboard 1-Klik", action: #selector(summarizeClipboardNow), keyEquivalent: "")
@@ -1026,7 +1022,7 @@ final class AppDelegate: NSObject,
     }
 
     @objc private func restartServerFromStatusMenu() {
-        terminateManagedBackend()
+        guard terminateManagedBackend() else { return }
         hasAutoLaunchedChromeHost = false
         startOrAttachLocalServer()
         refreshStatusMenu()
@@ -1082,7 +1078,7 @@ final class AppDelegate: NSObject,
         dot.translatesAutoresizingMaskIntoConstraints = false
         self.headerStatusDot = dot
 
-        let statusLbl = NSTextField(labelWithString: "Menyiapkan LiteRT-LM...")
+        let statusLbl = NSTextField(labelWithString: "Menyiapkan server lokal...")
         statusLbl.font = .systemFont(ofSize: 12, weight: .medium)
         statusLbl.textColor = .secondaryLabelColor
         statusLbl.maximumNumberOfLines = 1
@@ -1208,7 +1204,7 @@ final class AppDelegate: NSObject,
         self.toolbarBrandView = centerBadge
         self.toolbarActionsView = rightStack
 
-        let toolbar = NSToolbar(identifier: "LiteRTStudioMainToolbar")
+        let toolbar = NSToolbar(identifier: "EduVisStudioMainToolbar")
         toolbar.delegate = self
         toolbar.allowsUserCustomization = false
         toolbar.autosavesConfiguration = false
@@ -1221,11 +1217,11 @@ final class AppDelegate: NSObject,
         config.websiteDataStore = .default()
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.userContentController.add(self, name: "litertNative")
+        config.userContentController.add(self, name: "eduvisNative")
         let printShimScript = WKUserScript(
             source: """
             (() => {
-              const bridge = window.webkit?.messageHandlers?.litertNative;
+              const bridge = window.webkit?.messageHandlers?.eduvisNative;
               if (bridge) {
                 window.print = () => bridge.postMessage({ action: 'printPdf' });
               }
@@ -1376,7 +1372,7 @@ final class AppDelegate: NSObject,
         emblemImage.imageScaling = .scaleProportionallyUpOrDown
         emblemImage.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         emblemImage.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        if let iconURL = Bundle.main.url(forResource: "LiteRTStudio", withExtension: "icns"),
+        if let iconURL = Bundle.main.url(forResource: "EduVisStudio", withExtension: "icns"),
            let icon = NSImage(contentsOf: iconURL) {
             icon.size = NSSize(width: 72, height: 72)
             emblemImage.image = icon
@@ -1420,7 +1416,7 @@ final class AppDelegate: NSObject,
         )
         statusPill.translatesAutoresizingMaskIntoConstraints = false
 
-        let statusLbl = NSTextField(labelWithString: "Menyiapkan LiteRT-LM & workspace lokal...")
+        let statusLbl = NSTextField(labelWithString: "Menyiapkan workspace Chrome On-Device AI...")
         statusLbl.font = .systemFont(ofSize: 11.5, weight: .medium)
         statusLbl.textColor = .secondaryLabelColor
         statusLbl.lineBreakMode = .byTruncatingTail
@@ -1494,206 +1490,24 @@ final class AppDelegate: NSObject,
     // MARK: - Local Server Lifecycle
 
     private func startOrAttachLocalServer() {
-        if portableBundle && !hasCheckedPortableModels {
-            hasCheckedPortableModels = true
-            checkPortableModelAvailability { [weak self] result in
-                guard let self else { return }
-                switch result {
-                case .success(true):
-                    self.startOrAttachLocalServerAfterModelCheck()
-                case .success(false):
-                    self.presentPortableModelSetup()
-                case .failure(let error):
-                    self.presentError(
-                        title: "Model LiteRT-LM tidak dapat diperiksa",
-                        message: error.localizedDescription
-                    )
-                    self.startOrAttachLocalServerAfterModelCheck()
-                }
-            }
+        if let process = backendProcess,
+           isManagedLauncherRunning(pid: process.processIdentifier, scriptPath: launcherScriptPath) {
+            startReadinessPolling()
             return
         }
-        startOrAttachLocalServerAfterModelCheck()
-    }
+        backendProcess = nil
+        guard recoverPreviousManagedLauncher() else { return }
 
-    private func startOrAttachLocalServerAfterModelCheck() {
         probeWebReady { [weak self] ready in
             guard let self else { return }
             if ready {
-                self.probeLiteRTReady { online in
-                    if !online {
-                        _ = self.spawnLocalLauncher(backendOnly: true)
-                    }
-                    self.onBackendReady()
-                }
+                self.onBackendReady()
             } else {
-                _ = self.spawnLocalLauncher()
+                guard self.spawnLocalLauncher() else {
+                    self.failLocalServerStartup(self.splashStatusLabel.stringValue)
+                    return
+                }
                 self.startReadinessPolling()
-            }
-        }
-    }
-
-    private func checkPortableModelAvailability(completion: @escaping (Result<Bool, Error>) -> Void) {
-        runPortableLitertCommand(["list"]) { result in
-            completion(result.flatMap { output in
-                let lines = output.components(separatedBy: .newlines)
-                guard let headerIndex = lines.firstIndex(where: { $0.contains("MODIFIED") }) else {
-                    return .failure(NSError(
-                        domain: "LiteRTStudio",
-                        code: 1,
-                        userInfo: [NSLocalizedDescriptionKey: "Respons perintah list LiteRT-LM tidak dikenali."]
-                    ))
-                }
-                let hasModel = lines.dropFirst(headerIndex + 1).contains {
-                    !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                }
-                return .success(hasModel)
-            })
-        }
-    }
-
-    private func runPortableLitertCommand(
-        _ arguments: [String],
-        completion: @escaping (Result<String, Error>) -> Void
-    ) {
-        let executable = resourcesDir.appendingPathComponent("bin/litert-lm").path
-        DispatchQueue.global(qos: .userInitiated).async {
-            let process = Process()
-            let outputPipe = Pipe()
-            process.executableURL = URL(fileURLWithPath: executable)
-            process.arguments = arguments
-            process.standardOutput = outputPipe
-            process.standardError = outputPipe
-
-            do {
-                try process.run()
-                let outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                let output = String(decoding: outputData, as: UTF8.self)
-                if process.terminationStatus == 0 {
-                    DispatchQueue.main.async {
-                        completion(.success(output))
-                    }
-                } else {
-                    let detail = output.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let error = NSError(
-                        domain: "LiteRTStudio",
-                        code: Int(process.terminationStatus),
-                        userInfo: [
-                            NSLocalizedDescriptionKey: detail.isEmpty
-                                ? "Perintah LiteRT-LM gagal."
-                                : String(detail.prefix(2000))
-                        ]
-                    )
-                    DispatchQueue.main.async {
-                        completion(.failure(error))
-                    }
-                }
-            } catch {
-                DispatchQueue.main.async {
-                    completion(.failure(error))
-                }
-            }
-        }
-    }
-
-    private func presentPortableModelSetup() {
-        let alert = NSAlert()
-        alert.messageText = "Impor model LiteRT-LM"
-        alert.informativeText =
-            "Belum ada model yang tersedia. Impor file .litertlm atau unduh model dari repositori Hugging Face."
-        alert.addButton(withTitle: "Pilih File Model...")
-        alert.addButton(withTitle: "Unduh dari Hugging Face...")
-        alert.addButton(withTitle: "Lanjut Tanpa Model")
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
-            chooseLocalModelToImport()
-        case .alertSecondButtonReturn:
-            promptForHuggingFaceModel()
-        default:
-            startOrAttachLocalServerAfterModelCheck()
-        }
-    }
-
-    @objc private func importModelFromMenu() {
-        chooseLocalModelToImport()
-    }
-
-    private func chooseLocalModelToImport() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: "litertlm") ?? .item]
-        panel.allowsOtherFileTypes = false
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.canChooseFiles = true
-        panel.message = "Pilih file model LiteRT-LM (.litertlm)"
-        guard panel.runModal() == .OK, let modelURL = panel.url else {
-            startOrAttachLocalServerAfterModelCheck()
-            return
-        }
-        beginPortableModelImport(["import", modelURL.path])
-    }
-
-    private func promptForHuggingFaceModel() {
-        let repositoryField = NSTextField(string: "")
-        repositoryField.placeholderString = "contoh: google/gemma-3-1b-it"
-        let filenameField = NSTextField(string: "model.litertlm")
-        filenameField.placeholderString = "Nama file model .litertlm"
-        let fields = NSStackView(views: [repositoryField, filenameField])
-        fields.orientation = .vertical
-        fields.spacing = 8
-        fields.frame = NSRect(x: 0, y: 0, width: 320, height: 54)
-
-        let alert = NSAlert()
-        alert.messageText = "Unduh model dari Hugging Face"
-        alert.informativeText = "Masukkan repository ID dan nama file model .litertlm."
-        alert.accessoryView = fields
-        alert.addButton(withTitle: "Unduh")
-        alert.addButton(withTitle: "Batal")
-        guard alert.runModal() == .alertFirstButtonReturn else {
-            startOrAttachLocalServerAfterModelCheck()
-            return
-        }
-
-        let repository = repositoryField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filename = filenameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !repository.isEmpty,
-              !filename.isEmpty,
-              URL(fileURLWithPath: filename).lastPathComponent == filename,
-              filename.hasSuffix(".litertlm")
-        else {
-            presentError(
-                title: "Informasi model tidak valid",
-                message: "Isi repository ID dan nama file .litertlm yang valid."
-            )
-            startOrAttachLocalServerAfterModelCheck()
-            return
-        }
-        beginPortableModelImport([
-            "import",
-            "--from-huggingface-repo",
-            repository,
-            filename,
-        ])
-    }
-
-    private func beginPortableModelImport(_ arguments: [String]) {
-        splashStatusLabel.stringValue = "Mengimpor model LiteRT-LM..."
-        runPortableLitertCommand(arguments) { [weak self] result in
-            guard let self else { return }
-            switch result {
-            case .success:
-                self.presentError(
-                    title: "Model berhasil diimpor",
-                    message: "Model LiteRT-LM siap digunakan."
-                )
-                self.startOrAttachLocalServerAfterModelCheck()
-            case .failure(let error):
-                self.presentError(
-                    title: "Impor model gagal",
-                    message: error.localizedDescription
-                )
-                self.startOrAttachLocalServerAfterModelCheck()
             }
         }
     }
@@ -1707,27 +1521,40 @@ final class AppDelegate: NSObject,
     }
 
     @discardableResult
-    private func spawnLocalLauncher(backendOnly: Bool = false) -> Bool {
-        let scriptPath = URL(fileURLWithPath: projectDir)
-            .appendingPathComponent("scripts/start_local.py").path
+    private func spawnLocalLauncher() -> Bool {
+        if let process = backendProcess,
+           isManagedLauncherRunning(pid: process.processIdentifier, scriptPath: launcherScriptPath) {
+            return true
+        }
+        let scriptPath = launcherScriptPath
         guard FileManager.default.fileExists(atPath: scriptPath) else {
             splashStatusLabel.stringValue = "Skrip launcher tidak ditemukan di \(scriptPath)"
             return false
         }
 
+        do {
+            try FileManager.default.createDirectory(
+                at: managedLauncherPIDFileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+        } catch {
+            splashStatusLabel.stringValue = "Folder data PID tidak dapat dibuat: \(error.localizedDescription)"
+            return false
+        }
+
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: pythonExec)
-        var args = backendOnly
-            ? [scriptPath, "--backend-only"]
-            : [scriptPath, "--share", "--port", String(webPort), "--https-port", String(httpsPort)]
-        if !backendOnly {
-            let buildIdPath = URL(fileURLWithPath: projectDir).appendingPathComponent(".next/BUILD_ID").path
-            if FileManager.default.fileExists(atPath: buildIdPath) {
-                args.append("--prod")
-            }
-            if portableBundle {
-                args.append("--allow-missing-model")
-            }
+        var args = [
+            scriptPath,
+            "--share",
+            "--port",
+            String(webPort),
+            "--https-port",
+            String(httpsPort),
+        ]
+        let buildIdPath = URL(fileURLWithPath: projectDir).appendingPathComponent(".next/BUILD_ID").path
+        if FileManager.default.fileExists(atPath: buildIdPath) {
+            args.append("--prod")
         }
         proc.arguments = args
         proc.currentDirectoryURL = URL(fileURLWithPath: projectDir)
@@ -1749,13 +1576,9 @@ final class AppDelegate: NSObject,
             }
 
             let nodePath = resourcesDir.appendingPathComponent("runtime/node/bin/node").path
-            let litertPath = resourcesDir.appendingPathComponent("bin/litert-lm").path
-            let python314Home = frameworksDir
-                .appendingPathComponent("Python.framework/Versions/3.14").path
             let python311Home = frameworksDir
                 .appendingPathComponent("Python311.framework/Versions/3.11").path
             let python311Path = "\(python311Home)/bin/python3.11"
-            let python314SitePackages = "\(python314Home)/lib/python3.14/site-packages"
             let ttsDataDir = appSupport.appendingPathComponent("tts_engine", isDirectory: true)
             let python311SitePackages =
                 ttsDataDir.appendingPathComponent(".venv_tts/lib/python3.11/site-packages").path
@@ -1763,8 +1586,6 @@ final class AppDelegate: NSObject,
                 .appendingPathComponent(".venv_tts/bin/python3").path
             let requiredPaths = [
                 nodePath,
-                litertPath,
-                python311Path,
                 "\(projectDir)/server.js",
             ]
             guard requiredPaths.allSatisfy({ FileManager.default.isExecutableFile(atPath: $0) || FileManager.default.fileExists(atPath: $0) }) else {
@@ -1773,30 +1594,46 @@ final class AppDelegate: NSObject,
                 return false
             }
 
-            env["LITERTLM_EXECUTABLE"] = litertPath
-            env["LITERT_NODE_EXECUTABLE"] = nodePath
-            env["LITERT_NEXT_SERVER"] = "\(projectDir)/server.js"
-            env["LITERT_DATA_DIR"] = appSupport.path
-            env["LITERT_DB_PATH"] = appSupport.appendingPathComponent("litert-openui.db").path
-            env["LITERT_TTS_DATA_DIR"] = ttsDataDir.path
-            env["LITERT_TTS_REQUIREMENTS_FILE"] = "\(projectDir)/tts_engine/requirements-live.txt"
-            env["LITERT_TTS_BOOTSTRAP_PYTHON"] = python311Path
-            env["LITERT_TTS_PYTHON"] = ttsPython
-            env["LITERT_TTS_PYTHONHOME"] = python311Home
-            env["LITERT_TTS_PYTHONPATH"] = python311SitePackages
-            env["PYTHONHOME"] = python314Home
-            env["PYTHONPATH"] = python314SitePackages
-            env["PATH"] = "\(resourcesDir.path)/bin:\(resourcesDir.path)/runtime/node/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+            env["EDUVIS_NODE_EXECUTABLE"] = nodePath
+            env["EDUVIS_NEXT_SERVER"] = "\(projectDir)/server.js"
+            env["EDUVIS_DATA_DIR"] = appSupport.path
+            env["EDUVIS_DB_PATH"] = appSupport.appendingPathComponent("eduvis.db").path
+            env["EDUVIS_TTS_DATA_DIR"] = ttsDataDir.path
+            env["EDUVIS_TTS_REQUIREMENTS_FILE"] = "\(projectDir)/tts_engine/requirements-live.txt"
+            env["EDUVIS_TTS_BOOTSTRAP_PYTHON"] = python311Path
+            env["EDUVIS_TTS_PYTHON"] = ttsPython
+            env["EDUVIS_TTS_PYTHONHOME"] = python311Home
+            env["EDUVIS_TTS_PYTHONPATH"] = python311SitePackages
+            env["PYTHONHOME"] = python311Home
+            env.removeValue(forKey: "PYTHONPATH")
+            env["PATH"] = "\(resourcesDir.path)/runtime/node/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         } else {
-            let extraPaths = "/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/3.14/bin"
+            let extraPaths = "/opt/homebrew/bin:/usr/local/bin"
             env["PATH"] = "\(extraPaths):\(env["PATH"] ?? "/usr/bin:/bin")"
         }
-        env["LITERT_NETWORK_SHARE"] = "1"
+        env["EDUVIS_NETWORK_SHARE"] = "1"
         proc.environment = env
 
         let pipe = Pipe()
         proc.standardOutput = pipe
         proc.standardError = pipe
+        proc.terminationHandler = { [weak self] terminatedProcess in
+            Task { @MainActor [weak self] in
+                guard let self, self.backendProcess === terminatedProcess else { return }
+                self.backendProcess = nil
+                self.removeManagedLauncherRecord(for: terminatedProcess.processIdentifier)
+                self.readinessTimer?.invalidate()
+                self.readinessTimer = nil
+
+                let exitDescription = terminatedProcess.terminationReason == .exit
+                    ? "kode \(terminatedProcess.terminationStatus)"
+                    : "sinyal \(terminatedProcess.terminationStatus)"
+                let errorDetail = self.lastLauncherError.map { " \($0)" } ?? ""
+                self.failLocalServerStartup(
+                    "Launcher berhenti sebelum server siap (\(exitDescription)).\(errorDetail)"
+                )
+            }
+        }
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             if data.isEmpty {
@@ -1808,9 +1645,17 @@ final class AppDelegate: NSObject,
                 .split(separator: "\n")
                 .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
                 .last(where: { !$0.isEmpty })
-            if let clean, let friendly = Self.formatSplashStatus(clean) {
+            if let clean {
+                let lower = clean.lowercased()
+                let isError = lower.contains("error") || lower.contains("gagal") || lower.contains("exception")
+                let friendly = Self.formatSplashStatus(clean)
                 DispatchQueue.main.async {
-                    self?.splashStatusLabel?.stringValue = friendly
+                    if isError {
+                        self?.lastLauncherError = clean
+                    }
+                    if let friendly {
+                        self?.splashStatusLabel?.stringValue = friendly
+                    }
                 }
             }
         }
@@ -1818,8 +1663,18 @@ final class AppDelegate: NSObject,
         do {
             try proc.run()
             self.backendProcess = proc
+            self.lastLauncherError = nil
             self.hasManagedLauncher = true
-            self.backendOnlyLauncher = backendOnly
+            do {
+                try saveManagedLauncherRecord(
+                    ManagedLauncherRecord(pid: proc.processIdentifier, scriptPath: scriptPath)
+                )
+            } catch {
+                splashStatusLabel.stringValue = "PID launcher tidak dapat disimpan: \(error.localizedDescription)"
+                NSLog("[EduVis Chrome On-Device AI Studio] Gagal menyimpan PID launcher: %@", error.localizedDescription)
+                _ = terminateManagedBackend()
+                return false
+            }
             return true
         } catch {
             splashStatusLabel.stringValue = "Gagal memulai launcher: \(error.localizedDescription)"
@@ -1831,13 +1686,10 @@ final class AppDelegate: NSObject,
 
     nonisolated private static func formatSplashStatus(_ raw: String) -> String? {
         let lower = raw.lowercased()
-        if lower.contains("litert-lm") || lower.contains("litert_lm") {
-            return "Menghubungkan engine LiteRT-LM..."
-        }
         if lower.contains("https") || lower.contains("3444") {
             return "Mengaktifkan proxy HTTPS LAN..."
         }
-        if lower.contains("next.js") || lower.contains("next start") || lower.contains("next dev") || lower.contains("menjalankan litert studio") {
+        if lower.contains("next.js") || lower.contains("next start") || lower.contains("next dev") || lower.contains("menjalankan eduvis") {
             return "Menyalakan server workspace..."
         }
         if lower.contains("ready in") || lower.contains("local:") || lower.contains("network:") {
@@ -1849,25 +1701,17 @@ final class AppDelegate: NSObject,
         return nil
     }
 
-    private func probeLiteRTReady(completion: @escaping @MainActor (Bool) -> Void) {
-        guard let url = URL(string: "http://127.0.0.1:\(webPort)/api/chat") else {
-            completion(false)
-            return
-        }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 2
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        URLSession.shared.dataTask(with: request) { data, response, _ in
-            let online: Bool
-            if (response as? HTTPURLResponse)?.statusCode == 200,
-               let data,
-               let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                online = payload["online"] as? Bool == true
-            } else {
-                online = false
-            }
-            Task { @MainActor in completion(online) }
-        }.resume()
+    private func failLocalServerStartup(_ message: String) {
+        readinessTimer?.invalidate()
+        readinessTimer = nil
+        splashStatusLabel?.stringValue = message
+        serviceLauncherLabel?.stringValue = message
+        serviceRestartButton?.isEnabled = hasManagedLauncher
+        headerStatusDot?.layer?.backgroundColor = NSColor.systemRed.cgColor
+        headerStatusLabel?.stringValue = "Server berhenti"
+        dismissSplashView()
+        let title = hasLoadedMainApp ? "Server lokal berhenti" : "Server lokal gagal dimulai"
+        presentError(title: title, message: message)
     }
 
     private func startReadinessPolling() {
@@ -1915,7 +1759,7 @@ final class AppDelegate: NSObject,
             hasLoadedMainApp = true
             if let host = localURL.host,
                let cookie = HTTPCookie(properties: [
-                    .name: "litert_native_admin",
+                    .name: "eduvis_native_admin",
                     .value: "1",
                     .domain: host,
                     .path: "/",
@@ -2026,25 +1870,165 @@ final class AppDelegate: NSObject,
         launchChromeHost(background: false)
     }
 
-    private func terminateManagedBackend() {
+    @discardableResult
+    private func terminateManagedBackend() -> Bool {
         hasAutoLaunchedChromeHost = false
-        guard let proc = backendProcess else { return }
-        if !proc.isRunning {
+        let storedRecord = loadManagedLauncherRecord()
+        let record = backendProcess.map {
+            ManagedLauncherRecord(pid: $0.processIdentifier, scriptPath: launcherScriptPath)
+        } ?? storedRecord
+        guard let record else {
             backendProcess = nil
             updateStatusMenu(serverRunning: false)
-            return
+            return true
         }
-        proc.terminate()
-        // The launcher may need up to 15 seconds each to stop Next.js and LiteRT-LM.
+
+        guard isManagedLauncherRunning(pid: record.pid, scriptPath: record.scriptPath) else {
+            backendProcess = nil
+            removeManagedLauncherRecord(for: record.pid)
+            updateStatusMenu(serverRunning: false)
+            return true
+        }
+
+        if kill(record.pid, SIGTERM) != 0 && errno != ESRCH {
+            reportLauncherShutdownFailure(
+                pid: record.pid,
+                detail: "SIGTERM gagal: \(String(cString: strerror(errno)))"
+            )
+            return false
+        }
+        // The launcher may need time to stop the web server and LAN proxy.
         let deadline = Date().addingTimeInterval(35.0)
-        while proc.isRunning && Date() < deadline {
+        while isProcessRunning(pid: record.pid) && Date() < deadline {
             Thread.sleep(forTimeInterval: 0.05)
         }
-        if proc.isRunning {
-            kill(proc.processIdentifier, SIGKILL)
+        if isProcessRunning(pid: record.pid),
+           isManagedLauncherRunning(pid: record.pid, scriptPath: record.scriptPath) {
+            if kill(record.pid, SIGKILL) != 0 && errno != ESRCH {
+                reportLauncherShutdownFailure(
+                    pid: record.pid,
+                    detail: "SIGKILL gagal: \(String(cString: strerror(errno)))"
+                )
+                return false
+            }
+            let killDeadline = Date().addingTimeInterval(3.0)
+            while isProcessRunning(pid: record.pid) && Date() < killDeadline {
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+        }
+
+        guard !isProcessRunning(pid: record.pid) else {
+            reportLauncherShutdownFailure(
+                pid: record.pid,
+                detail: "proses masih berjalan setelah permintaan shutdown."
+            )
+            return false
         }
         backendProcess = nil
+        removeManagedLauncherRecord(for: record.pid)
         updateStatusMenu(serverRunning: false)
+        return true
+    }
+
+    private func reportLauncherShutdownFailure(pid: Int32, detail: String) {
+        let message = "Launcher PID \(pid) belum berhenti (\(detail))"
+        splashStatusLabel?.stringValue = message
+        serviceLauncherLabel?.stringValue = message
+        NSLog("[EduVis Chrome On-Device AI Studio] %@", message)
+    }
+
+    private func recoverPreviousManagedLauncher() -> Bool {
+        guard let record = loadManagedLauncherRecord() else { return true }
+        guard isManagedLauncherRunning(pid: record.pid, scriptPath: record.scriptPath) else {
+            removeManagedLauncherRecord(for: record.pid)
+            return true
+        }
+
+        NSLog(
+            "[EduVis Chrome On-Device AI Studio] Menghentikan launcher lama PID %d sebelum startup.",
+            record.pid
+        )
+        if !terminateManagedBackend() {
+            splashStatusLabel.stringValue =
+                "Server lama (PID \(record.pid)) belum berhenti. Coba mulai ulang aplikasi."
+            return false
+        }
+        return true
+    }
+
+    private func isProcessRunning(pid: Int32) -> Bool {
+        guard pid > 0 else { return false }
+        if kill(pid, 0) == 0 { return true }
+        return errno == EPERM
+    }
+
+    private func isManagedLauncherRunning(pid: Int32, scriptPath: String) -> Bool {
+        guard isProcessRunning(pid: pid),
+              URL(fileURLWithPath: scriptPath).lastPathComponent == "start_local.py" else {
+            return false
+        }
+
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/ps")
+        process.arguments = ["-ww", "-p", String(pid), "-o", "command="]
+        process.standardOutput = output
+        process.standardError = Pipe()
+        do {
+            try process.run()
+            let commandLine = String(
+                data: output.fileHandleForReading.readDataToEndOfFile(),
+                encoding: .utf8
+            ) ?? ""
+            process.waitUntilExit()
+            return process.terminationStatus == 0 && commandLine.contains(scriptPath)
+        } catch {
+            NSLog(
+                "[EduVis Chrome On-Device AI Studio] Tidak dapat memverifikasi PID launcher %d: %@",
+                pid,
+                error.localizedDescription
+            )
+            return false
+        }
+    }
+
+    private func loadManagedLauncherRecord() -> ManagedLauncherRecord? {
+        guard FileManager.default.fileExists(atPath: managedLauncherPIDFileURL.path) else { return nil }
+        do {
+            let data = try Data(contentsOf: managedLauncherPIDFileURL)
+            return try JSONDecoder().decode(ManagedLauncherRecord.self, from: data)
+        } catch {
+            NSLog(
+                "[EduVis Chrome On-Device AI Studio] File PID launcher tidak valid: %@",
+                error.localizedDescription
+            )
+            do {
+                try FileManager.default.removeItem(at: managedLauncherPIDFileURL)
+            } catch {
+                NSLog(
+                    "[EduVis Chrome On-Device AI Studio] File PID launcher tidak valid dan tidak dapat dihapus: %@",
+                    error.localizedDescription
+                )
+            }
+            return nil
+        }
+    }
+
+    private func saveManagedLauncherRecord(_ record: ManagedLauncherRecord) throws {
+        let data = try JSONEncoder().encode(record)
+        try data.write(to: managedLauncherPIDFileURL, options: .atomic)
+    }
+
+    private func removeManagedLauncherRecord(for pid: Int32) {
+        guard let record = loadManagedLauncherRecord(), record.pid == pid else { return }
+        do {
+            try FileManager.default.removeItem(at: managedLauncherPIDFileURL)
+        } catch {
+            NSLog(
+                "[EduVis Chrome On-Device AI Studio] File PID launcher tidak dapat dihapus: %@",
+                error.localizedDescription
+            )
+        }
     }
 
     // MARK: - Native Service Status
@@ -2086,7 +2070,7 @@ final class AppDelegate: NSObject,
 
         let heading = NSTextField(labelWithString: "Status Layanan")
         heading.font = .systemFont(ofSize: 20, weight: .semibold)
-        let subtitle = NSTextField(labelWithString: "Kondisi server lokal, berbagi LAN, dan runtime aplikasi.")
+        let subtitle = NSTextField(labelWithString: "Kondisi server lokal, berbagi LAN, dan telemetri aplikasi.")
         subtitle.font = .systemFont(ofSize: 12)
         subtitle.textColor = .secondaryLabelColor
 
@@ -2095,13 +2079,11 @@ final class AppDelegate: NSObject,
         let launcherLabel = makeServiceStatusValue()
         let networkLabel = makeServiceStatusValue()
         let telemetryLabel = makeServiceStatusValue()
-        let modelsLabel = makeServiceStatusValue()
         serviceHTTPLabel = httpLabel
         serviceHTTPSLabel = httpsLabel
         serviceLauncherLabel = launcherLabel
         serviceNetworkLabel = networkLabel
         serviceTelemetryLabel = telemetryLabel
-        serviceModelsLabel = modelsLabel
 
         let rowViews = [
             makeServiceStatusRow("Server HTTP", value: httpLabel),
@@ -2109,7 +2091,6 @@ final class AppDelegate: NSObject,
             makeServiceStatusRow("Launcher", value: launcherLabel),
             makeServiceStatusRow("Alamat LAN", value: networkLabel),
             makeServiceStatusRow("Runtime", value: telemetryLabel),
-            makeServiceStatusRow("Model LiteRT", value: modelsLabel),
         ]
         let rows = NSStackView(views: rowViews)
         rows.orientation = .vertical
@@ -2203,7 +2184,6 @@ final class AppDelegate: NSObject,
         serviceLauncherLabel?.stringValue = launcherStatusDescription()
         serviceNetworkLabel?.stringValue = "Memeriksa..."
         serviceTelemetryLabel?.stringValue = "Memeriksa..."
-        serviceModelsLabel?.stringValue = "Memeriksa..."
 
         guard let url = URL(string: "http://127.0.0.1:\(webPort)/api/network") else {
             finishServiceRefresh(error: "Alamat server lokal tidak valid.")
@@ -2270,39 +2250,6 @@ final class AppDelegate: NSObject,
                     )
                 }
                 self.refreshSystemTelemetry()
-                self.refreshLoadedModels()
-            }
-        }.resume()
-    }
-
-    /// Mengambil daftar model LiteRT-LM yang sedang aktif dari `/api/chat` untuk panel Status Layanan.
-    private func refreshLoadedModels() {
-        guard let url = URL(string: "http://127.0.0.1:\(webPort)/api/chat") else { return }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 3.0
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
-            Task { @MainActor in
-                guard let self else { return }
-                guard let httpResponse = response as? HTTPURLResponse,
-                      httpResponse.statusCode == 200,
-                      let data,
-                      let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    self.setServiceValue(self.serviceModelsLabel, text: "Tidak dapat memuat daftar model", available: false)
-                    return
-                }
-                let online = (payload["online"] as? Bool) ?? false
-                let models = (payload["models"] as? [String]) ?? []
-                if online && !models.isEmpty {
-                    let preview = models.prefix(3).joined(separator: ", ")
-                    let extra = models.count > 3 ? " (+\(models.count - 3))" : ""
-                    self.setServiceValue(
-                        self.serviceModelsLabel,
-                        text: "\(models.count) aktif · \(preview)\(extra)",
-                        available: true
-                    )
-                } else {
-                    self.setServiceValue(self.serviceModelsLabel, text: "LiteRT-LM offline", available: false)
-                }
             }
         }.resume()
     }
@@ -2383,13 +2330,16 @@ final class AppDelegate: NSObject,
         guard hasManagedLauncher else { return }
         readinessTimer?.invalidate()
         readinessTimer = nil
-        terminateManagedBackend()
+        guard terminateManagedBackend() else { return }
         headerStatusDot?.layer?.backgroundColor = NSColor.systemOrange.cgColor
         headerStatusLabel?.stringValue = "Memulai ulang layanan..."
         setServiceValue(serviceHTTPLabel, text: "Memulai ulang...", available: false)
         setServiceValue(serviceHTTPSLabel, text: "Memeriksa setelah server aktif...", available: false)
         setServiceValue(serviceLauncherLabel, text: "Memulai ulang...", available: false)
-        _ = spawnLocalLauncher(backendOnly: backendOnlyLauncher)
+        guard spawnLocalLauncher() else {
+            failLocalServerStartup(splashStatusLabel.stringValue)
+            return
+        }
         startReadinessPolling()
     }
 
@@ -2461,7 +2411,7 @@ final class AppDelegate: NSObject,
         (() => {
           const mode = document.querySelector('.ws-segmented__btn--active')?.dataset.mode;
           if (mode) {
-            window.webkit?.messageHandlers?.litertNative?.postMessage({ action: 'modeChanged', mode });
+            window.webkit?.messageHandlers?.eduvisNative?.postMessage({ action: 'modeChanged', mode });
           }
         })();
         """
@@ -2482,7 +2432,7 @@ final class AppDelegate: NSObject,
           } catch (_) {}
           const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           const resolved = preference === 'system' ? (sysDark ? 'dark' : 'light') : preference;
-          window.webkit?.messageHandlers?.litertNative?.postMessage({ action: 'themeChanged', preference, resolved });
+          window.webkit?.messageHandlers?.eduvisNative?.postMessage({ action: 'themeChanged', preference, resolved });
         })();
         """
         webView.evaluateJavaScript(script, completionHandler: nil)
@@ -2913,7 +2863,7 @@ final class AppDelegate: NSObject,
     // MARK: - Native JS Bridge, Quick Ask Liquid Glass HUD & Screen Capture
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "litertNative",
+        guard message.name == "eduvisNative",
               message.frameInfo.isMainFrame,
               (message.frameInfo.securityOrigin.host == "127.0.0.1"
                 || message.frameInfo.securityOrigin.host == "localhost"),
@@ -2953,7 +2903,7 @@ final class AppDelegate: NSObject,
             stopNativeSpeechRecognition(autoSubmit: true)
         } else if action == "saveFile" {
             let filename = (body["filename"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let safeName = (filename?.isEmpty == false ? filename! : "unduhan-litert.txt")
+            let safeName = (filename?.isEmpty == false ? filename! : "unduhan-eduvis.txt")
                 .replacingOccurrences(of: "/", with: "-")
             if let base64 = body["base64"] as? String,
                let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) {
@@ -2991,7 +2941,7 @@ final class AppDelegate: NSObject,
         }
         Task { @MainActor [weak self] in
             self?.webView?.evaluateJavaScript(
-                "window.dispatchEvent(new CustomEvent('litert-native-speech', { detail: \(jsonStr) }));"
+                "window.dispatchEvent(new CustomEvent('eduvis-native-speech', { detail: \(jsonStr) }));"
             ) { _, _ in }
         }
     }
@@ -3205,7 +3155,7 @@ final class AppDelegate: NSObject,
         let size = Int(sender.doubleValue.rounded())
         updateNativeConversationFontSize(size)
         webView.evaluateJavaScript(
-            "window.dispatchEvent(new CustomEvent('litert-native-font-size-change', { detail: { size: \(size) } }));"
+            "window.dispatchEvent(new CustomEvent('eduvis-native-font-size-change', { detail: { size: \(size) } }));"
         ) { _, error in
             if let error = error {
                 NSLog("[EduVis Chrome On-Device AI Studio] Native font size update failed: %@", String(describing: error))
@@ -3382,7 +3332,7 @@ final class AppDelegate: NSObject,
         icon.translatesAutoresizingMaskIntoConstraints = false
 
         let field = NSTextField()
-        field.placeholderString = "Tanyakan apa saja ke LiteRT-LM lokal... (Enter untuk kirim)"
+        field.placeholderString = "Tanyakan apa saja ke Chrome On-Device AI... (Enter untuk kirim)"
         field.font = .systemFont(ofSize: 15.5, weight: .regular)
         field.isBordered = false
         field.drawsBackground = false
@@ -3575,8 +3525,8 @@ final class AppDelegate: NSObject,
             let js = """
             (function(){
               const payload = \(jsonStr);
-              if (typeof window.__litertQuickAsk === 'function') {
-                window.__litertQuickAsk(payload);
+              if (typeof window.__eduvisQuickAsk === 'function') {
+                window.__eduvisQuickAsk(payload);
               }
             })();
             """
@@ -3632,7 +3582,7 @@ final class AppDelegate: NSObject,
     }
 
     private func runScreenCapture(autoPrompt: String?) {
-        let tmpPath = NSTemporaryDirectory() + "litert-capture-\(Int(Date().timeIntervalSince1970)).png"
+        let tmpPath = NSTemporaryDirectory() + "eduvis-capture-\(Int(Date().timeIntervalSince1970)).png"
         DispatchQueue.global(qos: .userInitiated).async {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -3666,8 +3616,8 @@ final class AppDelegate: NSObject,
                     let js = """
                     (function(){
                       const args = \(jsonArrayStr);
-                      if (typeof window.__litertReceiveScreenCapture === 'function') {
-                        window.__litertReceiveScreenCapture(args[0], args[1], args[2]);
+                      if (typeof window.__eduvisReceiveScreenCapture === 'function') {
+                        window.__eduvisReceiveScreenCapture(args[0], args[1], args[2]);
                       }
                     })();
                     """
@@ -3741,7 +3691,7 @@ final class AppDelegate: NSObject,
         let alert = NSAlert()
         alert.messageText = "EduVis Chrome On-Device AI Studio · Liquid Glass (Native macOS)"
         alert.informativeText =
-            "EduVis Chrome On-Device AI Studio adalah workspace AI 100% lokal berbasis LiteRT-LM & OpenUI dengan Generative UI, Mermaid/HTML/Chart Auto-Renderer, OCR/PDF/Word/Excel, Multi-Agent Council, Gemini Live Voice+Vision + TTS Lokal, serta berbagi jaringan LAN + QR Code.\n\nDeveloper: Subuh Kurniawan\nGitHub: https://github.com/subuh-kurniawan"
+            "EduVis Chrome On-Device AI Studio adalah workspace AI lokal berbasis Chrome On-Device AI dan OpenUI dengan Generative UI, Mermaid/HTML/Chart Auto-Renderer, OCR/PDF/Word/Excel, Multi-Agent Council, Gemini Live Voice+Vision + TTS Lokal, serta berbagi jaringan LAN + QR Code.\n\nDeveloper: Subuh Kurniawan\nGitHub: https://github.com/subuh-kurniawan"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Tutup")
         alert.addButton(withTitle: "Buka GitHub")

@@ -146,7 +146,7 @@ export function snapshotRenderedConversation(root: HTMLElement): string {
   clone.querySelectorAll<HTMLIFrameElement>("iframe").forEach((frame) => {
     const preview = new DOMParser().parseFromString(frame.srcdoc, "text/html");
     const hasActiveScript = Array.from(preview.querySelectorAll("script")).some(
-      (script) => !script.textContent?.includes("__litertSandbox"),
+      (script) => !script.textContent?.includes("__eduvisSandbox"),
     );
     const container = sanitizeStaticPreview(preview, doc);
     if (hasActiveScript) {

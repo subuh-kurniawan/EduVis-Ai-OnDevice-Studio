@@ -232,7 +232,7 @@ export function optimizeCanvasToAttachment(
 
 /**
  * Compresses & downscales large images onto a canvas (max 1152px longest edge)
- * so LiteRT-LM vision encoders process them rapidly without overflowing context/KV cache.
+ * so the browser's on-device vision model can process them within its context limits.
  */
 export async function optimizeImageFile(
   file: Blob,
@@ -375,7 +375,7 @@ async function processPdfFile(file: File): Promise<ProcessedFileResult> {
     };
   }
 
-  // Scanned PDF fallback: render pages to Vision JPEG images for LiteRT-LM visual OCR!
+  // Scanned PDF fallback: render pages to Vision JPEG images for on-device visual OCR.
   const visionPages = Math.min(pageCount, MAX_SCANNED_PDF_VISION_PAGES);
   const imageAttachments: AttachmentItem[] = [];
 
@@ -414,7 +414,7 @@ async function processPdfFile(file: File): Promise<ProcessedFileResult> {
 
   return {
     attachments: imageAttachments,
-    notice: `PDF scan terdeteksi — ${visionPages} halaman dikonversi ke mode Vision OCR LiteRT-LM.`,
+    notice: `PDF scan terdeteksi — ${visionPages} halaman dikonversi ke mode Vision OCR Chrome.`,
   };
   } finally {
     await (pdf as { destroy?: () => Promise<void> }).destroy?.();

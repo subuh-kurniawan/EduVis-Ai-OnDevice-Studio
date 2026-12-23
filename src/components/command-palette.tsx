@@ -43,7 +43,6 @@ interface CommandPaletteProps {
   onUploadDocument: () => void;
   onOpenLiveMode: () => void;
   onOpenPodcast?: () => void;
-  onOpenArena?: () => void;
   onOpenShortcuts?: () => void;
   onAskAI?: (prompt: string) => void;
   onSaveMemory?: (content: string) => void;
@@ -69,7 +68,6 @@ export function CommandPalette({
   onUploadDocument,
   onOpenLiveMode,
   onOpenPodcast,
-  onOpenArena,
   onOpenShortcuts,
   onAskAI,
   onSaveMemory,
@@ -180,9 +178,6 @@ export function CommandPalette({
       ...(onOpenPodcast
         ? [{ id: "open-podcast", label: "Buka Podcast Studio (2 Host Audio)", category: "Audio", hint: "NotebookLM Lokal", run: onOpenPodcast }]
         : []),
-      ...(onOpenArena
-        ? [{ id: "open-arena", label: "Buka Arena Model Lokal (A/B + AI Judge)", category: "Evaluasi", hint: "Arena", run: onOpenArena }]
-        : []),
       ...(onOpenShortcuts
         ? [{ id: "open-shortcuts", label: "Lihat Pintasan Keyboard", category: "Bantuan", hint: "⌘/", run: onOpenShortcuts }]
         : []),
@@ -250,7 +245,6 @@ export function CommandPalette({
     onNewThread,
     onOpenLiveMode,
     onOpenPodcast,
-    onOpenArena,
     onOpenShortcuts,
     onOpenFeaturesGuide,
     onRunWorkflow,

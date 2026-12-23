@@ -78,46 +78,6 @@ export function venvExecutablePath(venvDirectory, name, platform = process.platf
     : path.join(venvDirectory, "bin", name);
 }
 
-function isExecutable(filePath, platform) {
-  if (!fs.existsSync(filePath)) return false;
-  if (platform === "win32") return fs.statSync(filePath).isFile();
-
-  try {
-    fs.accessSync(filePath, fs.constants.X_OK);
-    return fs.statSync(filePath).isFile();
-  } catch {
-    return false;
-  }
-}
-
-function findOnPath(name, envPath, platform) {
-  const fileNames = platform === "win32" ? [`${name}.exe`, name] : [name];
-  for (const directory of (envPath ?? "").split(path.delimiter)) {
-    if (!directory) continue;
-    for (const fileName of fileNames) {
-      const candidate = path.resolve(directory, fileName);
-      if (isExecutable(candidate, platform)) return candidate;
-    }
-  }
-  return null;
-}
-
-export function findLiteRTExecutable(userDataDirectory, environment = process.env) {
-  const configured = environment.LITERTLM_EXECUTABLE?.trim();
-  if (configured) {
-    const configuredPath = path.resolve(configured);
-    if (isExecutable(configuredPath, process.platform)) return configuredPath;
-    const configuredFromPath = findOnPath(configured, environment.PATH, process.platform);
-    if (configuredFromPath) return configuredFromPath;
-  }
-
-  const localVenv = path.join(userDataDirectory, "runtime", "litert-lm");
-  const localExecutable = venvExecutablePath(localVenv, "litert-lm");
-  if (isExecutable(localExecutable, process.platform)) return localExecutable;
-
-  return findOnPath("litert-lm", environment.PATH, process.platform);
-}
-
 export function getMissingTtsAssets(dataDirectory) {
   return TTS_REQUIRED_ASSETS.filter((relativePath) => {
     const candidate = path.join(dataDirectory, relativePath);
@@ -155,33 +115,6 @@ export function runProcess(command, args, { cwd, env, onOutput } = {}) {
   });
 }
 
-export async function installLiteRTCli({ userDataDirectory, python, onOutput }) {
-  const venvDirectory = path.join(userDataDirectory, "runtime", "litert-lm");
-  const pythonPath = venvPythonPath(venvDirectory);
-  const executablePath = venvExecutablePath(venvDirectory, "litert-lm");
-  fs.mkdirSync(path.dirname(venvDirectory), { recursive: true });
-
-  if (!fs.existsSync(pythonPath)) {
-    await runProcess(
-      python.command,
-      [...python.args, "-m", "venv", venvDirectory],
-      { cwd: userDataDirectory, onOutput },
-    );
-  }
-
-  await runProcess(
-    pythonPath,
-    ["-m", "pip", "install", "--disable-pip-version-check", "litert-lm"],
-    { cwd: userDataDirectory, onOutput },
-  );
-
-  if (!isExecutable(executablePath, process.platform)) {
-    throw new Error("LiteRT-LM install completed, but its CLI executable was not found.");
-  }
-
-  return { pythonPath, executablePath };
-}
-
 export async function setupTtsRuntime({
   dataDirectory,
   scriptPath,
@@ -196,8 +129,8 @@ export async function setupTtsRuntime({
       cwd: dataDirectory,
       env: {
         ...process.env,
-        LITERT_TTS_DATA_DIR: dataDirectory,
-        LITERT_TTS_REQUIREMENTS_FILE: requirementsPath,
+        EDUVIS_TTS_DATA_DIR: dataDirectory,
+        EDUVIS_TTS_REQUIREMENTS_FILE: requirementsPath,
       },
       onOutput,
     },

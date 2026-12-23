@@ -1,9 +1,9 @@
 import "@openuidev/react-ui/styles/index.css";
 
-import LiteRTWorkspace from "@/components/litert-workspace";
+import ChromeOnDeviceWorkspace from "@/components/chrome-ondevice-workspace";
 
 export const dynamic = "force-dynamic";
 
 export default function Page() {
-  return <LiteRTWorkspace />;
+  return <ChromeOnDeviceWorkspace />;
 }

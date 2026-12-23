@@ -45,7 +45,7 @@ jobs:
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
-          name: EduVis-LiteRT-Studio-${{ matrix.platform }}
+          name: EduVis-Chrome-On-Device-AI-Studio-${{ matrix.platform }}
           path: dist/desktop/installers/*
           if-no-files-found: error
           retention-days: 30

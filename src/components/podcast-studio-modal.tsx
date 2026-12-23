@@ -550,7 +550,6 @@ export function PodcastStudioModal({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(model ? { "x-litertlm-model": model } : {}),
         },
         body: JSON.stringify({
           model,
@@ -977,7 +976,7 @@ ${sourceMaterial.slice(0, 9000)}`,
               <p style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
                 {translateUi("Siap Membuat Podcast Audio 2 Host")}</p>
               <p style={{ fontSize: "12.5px", marginTop: "6px" }}>
-                {translateUi("Klik ")}<strong>{translateUi("Buat Podcast")}</strong> {translateUi(" agar LiteRT-LM menyusun dialog Rani &amp; Budi, lalu dengarkan dengan ")}{ttsEngine === "local" ? "Neural TTS lokal" : "Gemini TTS Online"}{translateUi(".")}</p>
+                {translateUi("Klik ")}<strong>{translateUi("Buat Podcast")}</strong> {translateUi(" agar Chrome On-Device AI menyusun dialog Rani &amp; Budi, lalu dengarkan dengan ")}{ttsEngine === "local" ? "Neural TTS lokal" : "Gemini TTS Online"}{translateUi(".")}</p>
             </div>
           ) : (
             <div className="ws-podcast-transcript">
@@ -1045,7 +1044,7 @@ ${sourceMaterial.slice(0, 9000)}`,
                           const contextTail = turns.slice(-4).map((t) => `${t.speaker}: ${t.text}`).join("\n");
                           const res = await chromeOnDeviceFetch("/api/chat", {
                             method: "POST",
-                            headers: { "Content-Type": "application/json", ...(model ? { "x-litertlm-model": model } : {}) },
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
                               model,
                               mode: "chat",

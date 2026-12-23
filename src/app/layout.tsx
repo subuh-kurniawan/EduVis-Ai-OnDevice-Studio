@@ -17,7 +17,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "EduVis Chrome On-Device AI Studio — Local AI Workspace",
   description:
-    "Workspace AI lokal berbasis LiteRT-LM dengan Generative UI, Agent Tools, RAG Dokumen, Canvas Artifacts, dan telemetri real-time.",
+    "Workspace AI berbasis Chrome On-Device AI dengan Generative UI, Agent Tools, RAG dokumen, Canvas Artifacts, dan telemetri real-time.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -43,7 +43,7 @@ export default function RootLayout({
       </head>
       <body>
         <Script
-          id="litert-theme-bootstrap"
+          id="eduvis-theme-bootstrap"
           strategy="afterInteractive"
           dangerouslySetInnerHTML={{ __html: FOUC_THEME_SCRIPT }}
         />

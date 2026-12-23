@@ -6,7 +6,7 @@ BACKUPS_DIR="$ROOT_DIR/backups"
 
 usage() {
   cat <<'EOF'
-Skrip Restore Backup Kode LiteRT Studio
+Skrip Restore Backup Kode EduVis Studio
 
 Pemakaian:
   ./scripts/restore_backup.sh [opsi] [path_arsip.tar.gz]
@@ -23,8 +23,8 @@ Opsi:
 Contoh:
   ./scripts/restore_backup.sh
   ./scripts/restore_backup.sh --latest -y
-  ./scripts/restore_backup.sh backups/litert-openui-src-20261209-122750.tar.gz
-  ./scripts/restore_backup.sh --latest --target /tmp/litert-test --no-install -y
+  ./scripts/restore_backup.sh backups/eduvis-src-20261209-122750.tar.gz
+  ./scripts/restore_backup.sh --latest --target /tmp/eduvis-test --no-install -y
 EOF
 }
 
@@ -178,7 +178,7 @@ if [ "$TARGET_DIR" = "$ROOT_DIR" ] && [ "$SKIP_SNAPSHOT" -ne 1 ]; then
     --exclude='./.next' \
     --exclude='./.data' \
     --exclude='./.env.local' \
-    --exclude='./LiteRT Studio.app' \
+    --exclude='./EduVis On-Device.app' \
     --exclude='./EduVis Chrome On-Device AI Studio.app' \
     --exclude='./dist' \
     --exclude='./tts_engine/.venv_tts' \
@@ -193,8 +193,8 @@ fi
 echo "Mengekstrak file backup ke $TARGET_DIR..."
 tar -xzf "$ARCHIVE" -C "$TARGET_DIR"
 
-if [ -f "$TARGET_DIR/Start LiteRT OpenUI.command" ]; then
-  chmod +x "$TARGET_DIR/Start LiteRT OpenUI.command"
+if [ -f "$TARGET_DIR/Start EduVis.command" ]; then
+  chmod +x "$TARGET_DIR/Start EduVis.command"
 fi
 if [ -f "$TARGET_DIR/scripts/restore_backup.sh" ]; then
   chmod +x "$TARGET_DIR/scripts/restore_backup.sh"

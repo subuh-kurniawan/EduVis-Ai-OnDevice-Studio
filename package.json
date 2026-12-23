@@ -67,7 +67,7 @@
     "unrs-resolver": true
   },
   "build": {
-    "appId": "com.litert.studio.desktop",
+    "appId": "com.eduvis.studio.desktop",
     "productName": "EduVis Chrome On-Device AI Studio",
     "asar": true,
     "directories": {

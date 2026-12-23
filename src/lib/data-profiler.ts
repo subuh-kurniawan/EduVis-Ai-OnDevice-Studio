@@ -604,7 +604,7 @@ export function buildStandaloneHtmlExport(
 ): string {
   const body = messages
     .map((m) => {
-      const roleLabel = m.role === "user" ? "Pengguna" : m.metrics?.model || "LiteRT-LM";
+      const roleLabel = m.role === "user" ? "Pengguna" : m.metrics?.model || "Chrome On-Device AI";
       const cls = m.role === "user" ? "msg msg-user" : "msg msg-assistant";
       const meta = m.metrics
         ? `<div class="meta">${m.metrics.tokensPerSec} tok/s · ${m.metrics.outputTokens} token${

@@ -41,7 +41,7 @@ fi
 
 if ! is_port_listening "$PORT"; then
     echo "🚀 Menyalakan OpenUi-Ondevice (Host + HTTPS LAN Relay)..."
-    nohup python3 scripts/start_local.py --share --dev --web-only --port "$PORT" --https-port "$HTTPS_PORT" >"$LOG_FILE" 2>&1 </dev/null &
+    nohup python3 scripts/start_local.py --share --dev --port "$PORT" --https-port "$HTTPS_PORT" >"$LOG_FILE" 2>&1 </dev/null &
     SERVER_PID=$!
 
     READY=0

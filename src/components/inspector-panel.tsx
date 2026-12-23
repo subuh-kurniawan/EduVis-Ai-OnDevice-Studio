@@ -36,7 +36,7 @@ import type {
   ArtifactItem,
   BookmarkItem,
   ChatMode,
-  LiteRTStatus,
+  OnDeviceAIStatus,
   MemoryCategory,
   MemoryItem,
   PromptTemplate,
@@ -100,7 +100,7 @@ interface InspectorPanelProps {
   onSelectArtifact: (id: string) => void;
   settings: ThreadSettings;
   onUpdateSettings: (patch: Partial<ThreadSettings>) => void;
-  status: LiteRTStatus | null;
+  status: OnDeviceAIStatus | null;
   isCheckingStatus: boolean;
   onRefreshStatus: () => void;
   messages: StoredMessage[];
@@ -698,7 +698,7 @@ export function InspectorPanel({
           automationId: item.id,
           automationTitle: item.title,
           status: textOut.trim() ? "ok" : "error",
-          output: textOut.trim() || "Tidak ada output (pastikan LiteRT-LM aktif).",
+          output: textOut.trim() || "Tidak ada output (pastikan Chrome On-Device AI tersedia).",
         }),
       });
       if (saved.ok) {
@@ -921,7 +921,7 @@ export function InspectorPanel({
       try {
         const res = await chromeOnDeviceFetch("/api/chat", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-litertlm-model": m },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             model: m,
             mode: "chat",
@@ -2693,7 +2693,7 @@ export function InspectorPanel({
                   className={`ws-dot ${status?.online ? "ws-dot--online" : "ws-dot--offline"}`}
                 />
                 <strong>
-                  {translateUi(status?.online ? "Server Lokal Aktif" : "Server Tidak Terjangkau")}
+                  {translateUi(status?.online ? "Chrome On-Device AI tersedia" : "Chrome On-Device AI tidak tersedia")}
                 </strong>
                 {status?.latencyMs !== null && status?.latencyMs !== undefined && (
                   <span className="ws-badge ws-badge--ok">{status.latencyMs} {translateUi(" ms")}</span>
@@ -2721,7 +2721,7 @@ export function InspectorPanel({
               {status?.models && status.models.length > 0 && (
                 <div>
                   <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginBottom: "6px" }}>
-                    {translateUi("Model Terdaftar (")}{status.models.length}{translateUi("):")}</div>
+                    {translateUi("Fitur AI Tersedia (")}{status.models.length}{translateUi("):")}</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
                     {status.models.map((m) => (
                       <span key={m} className="ws-badge ws-badge--accent">
@@ -2759,7 +2759,7 @@ export function InspectorPanel({
 
             <div className="ws-panel-card">
               <div className="ws-field__row">
-                <p className="ws-panel-card__title">{translateUi("Benchmark Model Lokal")}</p>
+                <p className="ws-panel-card__title">{translateUi("Benchmark Chrome On-Device AI")}</p>
                 <button
                   type="button"
                   className="ws-btn-primary"
@@ -2768,12 +2768,12 @@ export function InspectorPanel({
                   onClick={() => void handleRunModelBenchmark()}
                 >
                   <CpuIcon size={12} />
-                  <span>{translateUi(benchRunning ? "Menguji..." : "Uji Semua Model")}</span>
+                  <span>{translateUi(benchRunning ? "Menguji..." : "Uji Semua Fitur")}</span>
                 </button>
               </div>
               {benchResults.length === 0 ? (
                 <p style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                  {translateUi("Bandingkan kecepatan ")}<code>tok/s</code> {translateUi(" dan ")}<code>TTFT</code> {translateUi(" semua model LiteRT-LM yang terpasang di Mac ini dalam 1 klik.")}</p>
+                  {translateUi("Bandingkan kecepatan ")}<code>tok/s</code> {translateUi(" dan ")}<code>TTFT</code> {translateUi(" semua fitur AI Chrome yang tersedia dalam 1 klik.")}</p>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   {(() => {
@@ -2836,11 +2836,11 @@ export function InspectorPanel({
                       window as unknown as {
                         webkit?: {
                           messageHandlers?: {
-                            litertNative?: { postMessage: (message: unknown) => void };
+                            eduvisNative?: { postMessage: (message: unknown) => void };
                           };
                         };
                       }
-                    ).webkit?.messageHandlers?.litertNative;
+                    ).webkit?.messageHandlers?.eduvisNative;
                     if (bridge) {
                       bridge.postMessage({ action: "resetNativeSession" });
                       return;

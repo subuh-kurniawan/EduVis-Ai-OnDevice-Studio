@@ -16,7 +16,7 @@ export interface WorkspaceSyncEvent {
 }
 
 declare global {
-  var __litertSyncBus: EventEmitter | undefined;
+  var __eduvisSyncBus: EventEmitter | undefined;
 }
 
 /**
@@ -24,13 +24,13 @@ declare global {
  * di seluruh route handler Next.js (termasuk saat hot-reload dev).
  */
 function getBus(): EventEmitter {
-  if (!globalThis.__litertSyncBus) {
+  if (!globalThis.__eduvisSyncBus) {
     const emitter = new EventEmitter();
     // Naikkan batas listener agar banyak perangkat LAN dapat tersambung bersamaan tanpa warning.
     emitter.setMaxListeners(100);
-    globalThis.__litertSyncBus = emitter;
+    globalThis.__eduvisSyncBus = emitter;
   }
-  return globalThis.__litertSyncBus;
+  return globalThis.__eduvisSyncBus;
 }
 
 /** Menyiarkan event perubahan ke seluruh klien SSE aktif. */

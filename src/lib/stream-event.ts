@@ -20,7 +20,6 @@ const streamEventSchema = z.discriminatedUnion("type", [
     autoModelReason: z.string().optional(),
     ragHits: z.array(ragHitSchema).optional(),
   }),
-  z.object({ type: z.literal("queue"), position: z.number().int().nonnegative() }),
   z.object({ type: z.literal("reasoning"), delta: z.string() }),
   z.object({
     type: z.literal("tool-call"),
@@ -62,12 +61,12 @@ export function parseStreamEventLine(line: string): StreamEvent | null {
   try {
     payload = JSON.parse(line);
   } catch {
-    throw new Error("LiteRT mengirim baris JSON streaming yang tidak valid.");
+    throw new Error("Chrome On-Device AI mengirim baris JSON streaming yang tidak valid.");
   }
 
   const parsed = streamEventSchema.safeParse(payload);
   if (!parsed.success) {
-    throw new Error("LiteRT mengirim format event streaming yang tidak dikenal atau tidak lengkap.");
+    throw new Error("Chrome On-Device AI mengirim format event streaming yang tidak dikenal atau tidak lengkap.");
   }
 
   return parsed.data;

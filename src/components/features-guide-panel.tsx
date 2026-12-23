@@ -26,7 +26,7 @@ const FEATURES_CATALOG: FeatureGuideItem[] = [
     title: "Smart Auto-Model Router",
     badge: "✦ Auto",
     category: "ai",
-    fungsi: "Memilih model LiteRT-LM lokal paling pas secara otomatis per pertanyaan (cepat, penalaran mendalam, atau Vision) dengan badge alasan transparan.",
+    fungsi: "Menggunakan Chrome On-Device AI untuk menjalankan pertanyaan, penalaran mendalam, dan Vision langsung di browser.",
     manfaat: "Tidak perlu gonta-ganti model manual—tetap responsif untuk chat singkat dan tajam untuk analisis berat.",
     hint: "Pilih opsi ✦ Auto (Cerdas) pada dropdown model di bar atas.",
   },

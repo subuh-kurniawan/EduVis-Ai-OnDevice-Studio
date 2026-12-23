@@ -54,7 +54,7 @@ import type {
   BookmarkItem,
   ChatMode,
   KnowledgeDocument,
-  LiteRTStatus,
+  OnDeviceAIStatus,
   MemoryCategory,
   MemoryItem,
   MessageMetrics,
@@ -122,14 +122,13 @@ import { GeminiLiveModal } from "./gemini-live-modal";
 import { InspectorPanel, type InspectorTab } from "./inspector-panel";
 import { CameraCaptureDialog, ImageLightboxDialog } from "./media-dialogs";
 import { MessageRenderer } from "./message-renderer";
-import { ModelArenaModal } from "./model-arena-modal";
 import { PodcastStudioModal } from "./podcast-studio-modal";
 import { SessionManagerDialog } from "./session-manager-dialog";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 
-const MODEL_STORAGE_KEY = "litert_openui_model";
-const CONVERSATION_FONT_SIZE_KEY = "litert_openui_conversation_font_size";
+const MODEL_STORAGE_KEY = "eduvis_chrome_ondevice_model";
+const CONVERSATION_FONT_SIZE_KEY = "eduvis_conversation_font_size";
 const DEFAULT_CONVERSATION_FONT_SIZE = 14;
 const MIN_CONVERSATION_FONT_SIZE = 12;
 const MAX_CONVERSATION_FONT_SIZE = 22;
@@ -158,21 +157,21 @@ const MODE_HELP: Record<ChatMode, { label: string; description: string }> = {
 function postNativeModeHint(mode: ChatMode, action: "modeChanged" | "modeHintChanged" = "modeChanged") {
   const bridge = (
     window as unknown as {
-      webkit?: { messageHandlers?: { litertNative?: { postMessage: (message: unknown) => void } } };
+      webkit?: { messageHandlers?: { eduvisNative?: { postMessage: (message: unknown) => void } } };
     }
-  ).webkit?.messageHandlers?.litertNative;
+  ).webkit?.messageHandlers?.eduvisNative;
   if (!bridge) return;
 
-  document.documentElement.dataset.litertNativeShell = "true";
+  document.documentElement.dataset.eduvisNativeShell = "true";
   bridge.postMessage({ action, mode });
 }
 
 function postNativeConversationFontSize(size: number) {
   const bridge = (
     window as unknown as {
-      webkit?: { messageHandlers?: { litertNative?: { postMessage: (message: unknown) => void } } };
+      webkit?: { messageHandlers?: { eduvisNative?: { postMessage: (message: unknown) => void } } };
     }
-  ).webkit?.messageHandlers?.litertNative;
+  ).webkit?.messageHandlers?.eduvisNative;
   bridge?.postMessage({ action: "conversationFontSizeChanged", size });
 }
 
@@ -195,7 +194,7 @@ const SLASH_COMMANDS: Array<{
   label: string;
   mode?: ChatMode;
   template?: string;
-  action?: "live" | "arena" | "podcast" | "shortcuts" | "new" | "remember" | "summarize";
+  action?: "live" | "podcast" | "shortcuts" | "new" | "remember" | "summarize";
 }> = [
   { cmd: "/mermaid", label: "Diagram Mermaid otomatis", mode: "chat", template: "Buatkan diagram ```mermaid untuk: " },
   { cmd: "/diagram", label: "Alias /mermaid — Diagram arsitektur/alur", mode: "chat", template: "Buatkan diagram ```mermaid untuk: " },
@@ -208,7 +207,6 @@ const SLASH_COMMANDS: Array<{
   { cmd: "/remember", label: "Simpan fakta/preferensi langsung ke Memori SQLite", action: "remember", template: "/remember " },
   { cmd: "/summarize", label: "Ringkas percakapan aktif secara eksekutif", action: "summarize" },
   { cmd: "/new", label: "Buat percakapan baru", action: "new" },
-  { cmd: "/arena", label: "Buka Arena Perbandingan 2 Model Lokal (A/B)", action: "arena" },
   { cmd: "/podcast", label: "Buat Podcast Audio 2 Host (NotebookLM Lokal)", action: "podcast" },
   { cmd: "/live", label: "Buka Mode Percakapan Suara & Vision Live", action: "live" },
   { cmd: "/shortcuts", label: "Lihat Daftar Pintasan Keyboard (⌘/)", action: "shortcuts" },
@@ -275,7 +273,7 @@ function dedupeMessagesById(list: StoredMessage[]): StoredMessage[] {
   return out;
 }
 
-export default function LiteRTWorkspace() {
+export default function ChromeOnDeviceWorkspace() {
   const { locale, setLocale } = useLocale();
   const { preference: themePref, resolved: resolvedTheme, systemTheme, setPreference: setThemePref, toggleQuickTheme } =
     useWorkspaceTheme();
@@ -289,8 +287,8 @@ export default function LiteRTWorkspace() {
   const [sessionManagerOpen, setSessionManagerOpen] = useState(false);
   const [isNativeAdmin, setIsNativeAdmin] = useState(false);
 
-  // Server & models state
-  const [status, setStatus] = useState<LiteRTStatus | null>(null);
+  // Chrome On-Device AI availability
+  const [status, setStatus] = useState<OnDeviceAIStatus | null>(null);
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
 
   // Threads & active conversation
@@ -325,7 +323,6 @@ export default function LiteRTWorkspace() {
   const [processingFileName, setProcessingFileName] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
-  const [arenaOpen, setArenaOpen] = useState(false);
   const [podcastOpen, setPodcastOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [lanShareOpen, setLanShareOpen] = useState(false);
@@ -356,7 +353,6 @@ export default function LiteRTWorkspace() {
 
   // Streaming & live telemetry state
   const [isStreaming, setIsStreaming] = useState(false);
-  const [queuePosition, setQueuePosition] = useState<number | null>(null);
 
   // Collaborative presence (live cursors / online users via SSE sync-bus)
   const [, setPresenceUsers] = useState<
@@ -648,9 +644,9 @@ export default function LiteRTWorkspace() {
       }
     };
 
-    window.addEventListener("litert-native-font-size-change", handleNativeFontSizeChange);
+    window.addEventListener("eduvis-native-font-size-change", handleNativeFontSizeChange);
     return () =>
-      window.removeEventListener("litert-native-font-size-change", handleNativeFontSizeChange);
+      window.removeEventListener("eduvis-native-font-size-change", handleNativeFontSizeChange);
   }, [handleConversationFontSizeChange]);
 
   useEffect(() => {
@@ -665,9 +661,9 @@ export default function LiteRTWorkspace() {
       }
       const nativeBridge = (
         window as unknown as {
-          webkit?: { messageHandlers?: { litertNative?: unknown } };
+          webkit?: { messageHandlers?: { eduvisNative?: unknown } };
         }
-      ).webkit?.messageHandlers?.litertNative;
+      ).webkit?.messageHandlers?.eduvisNative;
       if (nativeBridge) {
         setIsNativeAdmin(true);
       }
@@ -675,12 +671,12 @@ export default function LiteRTWorkspace() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
-  // Load LiteRT-LM server status
+  // Load Chrome On-Device AI availability
   const refreshStatus = useCallback(async () => {
     setIsCheckingStatus(true);
     try {
       const res = await chromeOnDeviceFetch("/api/chat", { cache: "no-store" });
-      const data = (await res.json()) as LiteRTStatus;
+      const data = (await res.json()) as OnDeviceAIStatus;
       setStatus(data);
       if (data.online && data.models.length > 0) {
         let savedModel: string | null = null;
@@ -985,7 +981,7 @@ export default function LiteRTWorkspace() {
     void (async () => {
       try {
         const res = await chromeOnDeviceFetch("/api/chat", { cache: "no-store" });
-        const data = (await res.json()) as LiteRTStatus;
+        const data = (await res.json()) as OnDeviceAIStatus;
         if (!active) return;
         setStatus(data);
         if (data.online && data.models.length > 0) {
@@ -1217,19 +1213,13 @@ export default function LiteRTWorkspace() {
   const stickToBottomRef = useRef(true);
   const lastMsg = messages[messages.length - 1];
   const composerPhase =
-    queuePosition !== null
-      ? "waiting"
-      : lastMsg?.role === "assistant" && lastMsg.content.length > 0
-        ? lastMsg.toolCalls.some((tool) => tool.status === "running")
-          ? "thinking"
-          : "streaming"
-        : "thinking";
+    lastMsg?.role === "assistant" && lastMsg.content.length > 0
+      ? lastMsg.toolCalls.some((tool) => tool.status === "running")
+        ? "thinking"
+        : "streaming"
+      : "thinking";
   const composerStatus =
-    composerPhase === "waiting"
-      ? "Menunggu antrean..."
-      : composerPhase === "thinking"
-        ? "AI sedang berpikir..."
-        : "AI sedang merespons...";
+    composerPhase === "thinking" ? "AI sedang berpikir..." : "AI sedang merespons...";
   const streamingContentLen = lastMsg
     ? lastMsg.content.length + (lastMsg.reasoning?.length ?? 0) + lastMsg.toolCalls.length * 40
     : 0;
@@ -1534,7 +1524,6 @@ export default function LiteRTWorkspace() {
       setErrorBanner(null);
       setActiveRagHits([]);
       setLiveSpeed(null);
-      setQueuePosition(null);
 
       let threadId =
         options.threadIdOverride !== undefined
@@ -1696,10 +1685,7 @@ export default function LiteRTWorkspace() {
 
         const response = await chromeOnDeviceFetch("/api/chat", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(effectiveSettings.model ? { "x-litertlm-model": effectiveSettings.model } : {}),
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             threadId,
             messages: outboundMessages,
@@ -1803,10 +1789,7 @@ export default function LiteRTWorkspace() {
             if (event.ragHits && event.ragHits.length > 0) {
               setActiveRagHits(event.ragHits);
             }
-          } else if (event.type === "queue") {
-            setQueuePosition(event.position > 0 ? event.position : null);
           } else if (event.type === "text") {
-            setQueuePosition(null);
             accumulatedText += event.delta;
             streamingTtsRef.current?.pushDelta(event.delta);
             const elapsedSec = Math.max(0.1, (performance.now() - streamStartPerf) / 1000);
@@ -1814,11 +1797,9 @@ export default function LiteRTWorkspace() {
             setLiveSpeed(Number((estTokens / elapsedSec).toFixed(1)));
             syncAssistantDraft();
           } else if (event.type === "reasoning") {
-            setQueuePosition(null);
             accumulatedReasoning += event.delta;
             syncAssistantDraft();
           } else if (event.type === "tool-call") {
-            setQueuePosition(null);
             toolMap.set(event.id, {
               id: event.id,
               name: event.name,
@@ -1839,7 +1820,6 @@ export default function LiteRTWorkspace() {
             });
             syncAssistantDraft();
           } else if (event.type === "done") {
-            setQueuePosition(null);
             receivedDone = true;
             finalMetrics = event.metrics;
             if (event.content && !accumulatedText) accumulatedText = event.content;
@@ -1863,7 +1843,7 @@ export default function LiteRTWorkspace() {
         processStreamLine(lineBuffer);
         if (!receivedDone) {
           throw new Error(
-            "Koneksi ke LiteRT-LM terputus sebelum respons selesai. Bagian yang sudah diterima tetap ditampilkan.",
+            "Koneksi ke Chrome On-Device AI terputus sebelum respons selesai. Bagian yang sudah diterima tetap ditampilkan.",
           );
         }
 
@@ -1912,7 +1892,7 @@ export default function LiteRTWorkspace() {
         stopAutoReadTts();
         if (!controller.signal.aborted) {
           const msg =
-            error instanceof Error ? error.message : "Terjadi kesalahan saat menghubungi LiteRT-LM.";
+            error instanceof Error ? error.message : "Terjadi kesalahan saat menghubungi Chrome On-Device AI.";
           setErrorBanner(msg);
           setMessages((prev) =>
             prev.filter((m) => m.id !== assistantMsgId || Boolean(m.content)),
@@ -1940,7 +1920,6 @@ export default function LiteRTWorkspace() {
         lastLocalMutationAtRef.current = Date.now();
         sendingTurnRef.current = false;
         setIsStreaming(false);
-        setQueuePosition(null);
         setLiveSpeed(null);
         abortRef.current = null;
       }
@@ -1966,11 +1945,6 @@ export default function LiteRTWorkspace() {
     if (raw === "/live") {
       setInputText("");
       setLiveOpen(true);
-      return;
-    }
-    if (raw === "/arena") {
-      setInputText("");
-      setArenaOpen(true);
       return;
     }
     if (raw === "/podcast") {
@@ -2465,9 +2439,9 @@ export default function LiteRTWorkspace() {
     if (messages.length === 0) return;
     const nativeBridge = (
       window as unknown as {
-        webkit?: { messageHandlers?: { litertNative?: { postMessage: (message: unknown) => void } } };
+        webkit?: { messageHandlers?: { eduvisNative?: { postMessage: (message: unknown) => void } } };
       }
-    ).webkit?.messageHandlers?.litertNative;
+    ).webkit?.messageHandlers?.eduvisNative;
     if (nativeBridge) {
       nativeBridge.postMessage({ action: "printPdf" });
     } else {
@@ -2595,7 +2569,7 @@ export default function LiteRTWorkspace() {
       });
       downloadText(
         html,
-        `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "laporan-litert"}.html`,
+        `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "laporan-eduvis"}.html`,
         "text/html;charset=utf-8",
       );
       showToast("Laporan HTML / Siap Cetak PDF berhasil diunduh.");
@@ -2680,17 +2654,17 @@ export default function LiteRTWorkspace() {
         }
       }
     };
-    window.addEventListener("litert-native-speech", onNativeSpeech);
-    return () => window.removeEventListener("litert-native-speech", onNativeSpeech);
+    window.addEventListener("eduvis-native-speech", onNativeSpeech);
+    return () => window.removeEventListener("eduvis-native-speech", onNativeSpeech);
   }, [beginOfflineMicDictation, syncVoiceDetectedLanguage]);
 
   // Voice Input: Native macOS SFSpeechRecognizer, Browser SpeechRecognition (auto-submit), or Offline Sherpa-ONNX ASR
   const handleToggleDictation = useCallback(async () => {
     const webkitBridge = (
       window as unknown as {
-        webkit?: { messageHandlers?: { litertNative?: { postMessage: (msg: unknown) => void } } };
+        webkit?: { messageHandlers?: { eduvisNative?: { postMessage: (msg: unknown) => void } } };
       }
-    ).webkit?.messageHandlers?.litertNative;
+    ).webkit?.messageHandlers?.eduvisNative;
 
     if (isDictating) {
       if (webkitBridge && !speechRecRef.current && !micSessionRef.current) {
@@ -2850,9 +2824,9 @@ export default function LiteRTWorkspace() {
   const handleCaptureScreen = useCallback(async () => {
     const webkitBridge = (
       window as unknown as {
-        webkit?: { messageHandlers?: { litertNative?: { postMessage: (msg: unknown) => void } } };
+        webkit?: { messageHandlers?: { eduvisNative?: { postMessage: (msg: unknown) => void } } };
       }
-    ).webkit?.messageHandlers?.litertNative;
+    ).webkit?.messageHandlers?.eduvisNative;
 
     if (webkitBridge) {
       webkitBridge.postMessage({ action: "captureScreen" });
@@ -2898,54 +2872,6 @@ export default function LiteRTWorkspace() {
     }
   }, [showToast]);
 
-  // Adopt Model Arena Winner into active thread
-  const handleAdoptArenaWinner = useCallback(
-    async (prompt: string, model: string, answer: string, metrics?: MessageMetrics) => {
-      let threadId = activeThreadId;
-      if (!threadId) {
-        const res = await fetch("/api/threads", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: `[Arena] ${prompt.slice(0, 48)}`,
-            ...settings,
-            model,
-          }),
-        });
-        if (!res.ok) return;
-        const created = (await res.json()) as { thread: ThreadDetail };
-        threadId = created.thread.id;
-        setActiveThreadId(threadId);
-        setActiveTitle(created.thread.title);
-      }
-
-      const uRes = await fetch(`/api/threads/${threadId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: "user", content: prompt }),
-      }).then((r) => (r.ok ? (r.json() as Promise<{ message: StoredMessage }>) : null));
-
-      const aRes = await fetch(`/api/threads/${threadId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role: "assistant",
-          content: answer,
-          metrics,
-        }),
-      }).then((r) => (r.ok ? (r.json() as Promise<{ message: StoredMessage }>) : null));
-
-      if (uRes?.message && aRes?.message) {
-        lastLocalMutationAtRef.current = Date.now();
-        setMessages((prev) => dedupeMessagesById([...prev, uRes.message, aRes.message]));
-      }
-      updateSettings({ model });
-      await fetchThreads(searchQuery);
-      showToast(`Jawaban terbaik dari ${model} ditambahkan ke percakapan.`);
-    },
-    [activeThreadId, fetchThreads, searchQuery, settings, showToast, updateSettings],
-  );
-
   // Native macOS Swift -> WebView Bridge (Screen Capture & Quick Ask HUD)
   const sendConversationRef = useRef(sendConversation);
   useEffect(() => {
@@ -2954,12 +2880,12 @@ export default function LiteRTWorkspace() {
 
   useEffect(() => {
     const win = window as unknown as {
-      __litertReceiveScreenCapture?: (
+      __eduvisReceiveScreenCapture?: (
         dataUrl: string,
         fileName?: string,
         autoPrompt?: string,
       ) => void;
-      __litertQuickAsk?: (
+      __eduvisQuickAsk?: (
         payload:
           | string
           | {
@@ -2971,7 +2897,7 @@ export default function LiteRTWorkspace() {
             },
       ) => void;
     };
-    win.__litertReceiveScreenCapture = (
+    win.__eduvisReceiveScreenCapture = (
       dataUrl: string,
       fileName?: string,
       autoPrompt?: string,
@@ -2998,7 +2924,7 @@ export default function LiteRTWorkspace() {
       showToast("Tangkapan layar macOS terlampir! Siap dianalisis Gemma 4 Vision.");
       requestAnimationFrame(() => textareaRef.current?.focus());
     };
-    win.__litertQuickAsk = (payload) => {
+    win.__eduvisQuickAsk = (payload) => {
       if (typeof payload === "string") {
         const clean = payload.trim();
         if (!clean) return;
@@ -3044,8 +2970,8 @@ export default function LiteRTWorkspace() {
       });
     };
     return () => {
-      delete win.__litertReceiveScreenCapture;
-      delete win.__litertQuickAsk;
+      delete win.__eduvisReceiveScreenCapture;
+      delete win.__eduvisQuickAsk;
     };
   }, [showToast]);
 
@@ -3095,7 +3021,6 @@ export default function LiteRTWorkspace() {
       template: t.template,
       action: undefined as
         | "live"
-        | "arena"
         | "podcast"
         | "shortcuts"
         | "new"
@@ -3115,11 +3040,6 @@ export default function LiteRTWorkspace() {
     if (item.action === "live") {
       setInputText("");
       setLiveOpen(true);
-      return;
-    }
-    if (item.action === "arena") {
-      setInputText("");
-      setArenaOpen(true);
       return;
     }
     if (item.action === "podcast") {
@@ -3423,10 +3343,10 @@ export default function LiteRTWorkspace() {
               </button>
 
               <div className="ws-model-pill">
-                <label htmlFor="litert-model-select" className="visually-hidden">
-                  {translateUi("Pilih Model LiteRT-LM")}</label>
+                <label htmlFor="chrome-ai-model-select" className="visually-hidden">
+                  {translateUi("Pilih fitur AI Chrome")}</label>
                 <select
-                  id="litert-model-select"
+                  id="chrome-ai-model-select"
                   className="ws-select ws-select--header"
                   value={settings.model}
                   onChange={(e) => updateSettings({ model: e.target.value })}
@@ -3451,15 +3371,15 @@ export default function LiteRTWorkspace() {
                     </>
                   ) : (
                     <option value="">
-                      {status === null ? "Memuat model..." : "LiteRT-LM offline"}
+                      {status === null ? "Memeriksa Chrome AI..." : "Chrome On-Device AI tidak tersedia"}
                     </option>
                   )}
                 </select>
                 <button
                   type="button"
                   className="ws-model-pill__refresh"
-                  aria-label={translateUi("Muat ulang daftar model LiteRT-LM")}
-                  title={translateUi("Muat ulang daftar model")}
+                  aria-label={translateUi("Periksa ulang fitur AI Chrome")}
+                  title={translateUi("Periksa ulang AI Chrome")}
                   onClick={() => void refreshStatus()}
                 >
                   <RefreshIcon size={13} />
@@ -3573,16 +3493,6 @@ export default function LiteRTWorkspace() {
                 >
                   <VolumeIcon size={14} />
                   <span className="ws-studio-label">{translateUi("Podcast")}</span>
-                </button>
-                <button
-                  type="button"
-                  className="ws-studio-group__btn"
-                  onClick={() => setArenaOpen(true)}
-                  aria-label={translateUi("Arena Perbandingan 2 Model Lokal")}
-                  title={translateUi("Arena model: bandingkan jawaban dari dua model lokal untuk prompt yang sama.")}
-                >
-                  <CpuIcon size={14} />
-                  <span className="ws-studio-label">{translateUi("Arena")}</span>
                 </button>
                 <button
                   type="button"
@@ -3781,13 +3691,13 @@ export default function LiteRTWorkspace() {
                       <CpuIcon size={13} />
                       <span>
                         {status?.online
-                          ? `${translateUi("LiteRT-LM Siap ·")} ${settings.model || status.defaultModel}`
-                          : translateUi("Workspace AI 100% Lokal")}
+                          ? `${translateUi("Chrome On-Device AI siap ·")} ${settings.model || status.defaultModel}`
+                          : translateUi("Chrome On-Device AI tidak tersedia")}
                       </span>
                     </span>
                     <h1 className="ws-welcome__title">{translateUi("EduVis Chrome On-Device AI Studio")}</h1>
                     <p className="ws-welcome__sub">
-                      {translateUi("Workspace AI lokal berbasis LiteRT-LM dengan Generative UI, Agent, RAG dokumen, dan Canvas interaktif. Privat 100% di perangkat Anda.")}</p>
+                      {translateUi("Workspace AI berbasis Chrome On-Device AI dengan Generative UI, Agent, RAG dokumen, dan Canvas interaktif.")}</p>
                   </div>
 
                   <div className="ws-starter-grid">
@@ -3927,11 +3837,11 @@ export default function LiteRTWorkspace() {
                           <SparklesIcon size={13} />
                         </div>
                         <strong style={{ color: "var(--text-primary)" }}>
-                          {msg.metrics?.model || settings.model || "LiteRT-LM"}
+                          {msg.metrics?.model || settings.model || "Chrome On-Device AI"}
                         </strong>
                         {msg.metrics?.autoModelReason && (
-                          <span className="ws-badge ws-badge--ok" title={translateUi("Dipilih otomatis oleh Auto-Model Router")}>
-                            {translateUi("✦ Auto · ")}{msg.metrics.autoModelReason}
+                          <span className="ws-badge ws-badge--ok" title={translateUi("Dipilih oleh Chrome On-Device AI")}>
+                            {translateUi("AI · ")}{msg.metrics.autoModelReason}
                           </span>
                         )}
                         <span className="ws-badge">
@@ -4181,9 +4091,7 @@ export default function LiteRTWorkspace() {
                           <div className="ws-genui-loading" role="status">
                             <span className="ws-pulse-dot" />
                             <span>
-                              {queuePosition
-                                ? `Dalam antrean server lokal (posisi #${queuePosition})...`
-                                : "Menunggu Respon AI..."}
+                              Menunggu respons AI...
                             </span>
                           </div>
                         ) : null}
@@ -5043,10 +4951,10 @@ export default function LiteRTWorkspace() {
                 </div>
               )}
 
-              <label htmlFor="litert-chat-input" className="visually-hidden">
-                {translateUi("Tulis pesan untuk LiteRT-LM")}</label>
+              <label htmlFor="eduvis-chat-input" className="visually-hidden">
+                {translateUi("Tulis pesan ke Chrome On-Device AI")}</label>
               <textarea
-                id="litert-chat-input"
+                id="eduvis-chat-input"
                 ref={textareaRef}
                 className="ws-composer__textarea"
                 placeholder={
@@ -5338,7 +5246,6 @@ export default function LiteRTWorkspace() {
           onNewThread={() => void createNewThread()}
           onOpenLiveMode={() => setLiveOpen(true)}
           onOpenPodcast={() => setPodcastOpen(true)}
-          onOpenArena={() => setArenaOpen(true)}
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onAskAI={(q) => void sendConversation({ promptText: q })}
           onSaveMemory={(fact) => {
@@ -5390,20 +5297,6 @@ export default function LiteRTWorkspace() {
             setPendingAttachments((prev) => [...prev, attachment]);
             showToast(`Foto kamera siap dianalisis (${attachment.metaLabel}).`);
           }}
-        />
-
-        <ModelArenaModal
-          open={arenaOpen}
-          onClose={() => setArenaOpen(false)}
-          models={status?.models ?? []}
-          defaultModel={settings.model || status?.defaultModel || ""}
-          initialPrompt={inputText}
-          theme={resolvedTheme}
-          temperature={settings.temperature}
-          maxTokens={settings.maxTokens}
-          onAdoptWinner={(prompt, model, answer, metrics) =>
-            void handleAdoptArenaWinner(prompt, model, answer, metrics)
-          }
         />
 
         <PodcastStudioModal

@@ -179,14 +179,12 @@ export interface ArtifactItem {
   content: string;
 }
 
-export interface LiteRTStatus {
+export interface OnDeviceAIStatus {
   online: boolean;
   baseURL: string;
   latencyMs: number | null;
   models: string[];
   defaultModel: string;
-  busy?: boolean;
-  queueLength?: number;
   error?: string;
   checkedAt: number;
 }
@@ -220,7 +218,6 @@ export type StreamEvent =
         excerpt?: string;
       }>;
     }
-  | { type: "queue"; position: number }
   | { type: "reasoning"; delta: string }
   | { type: "tool-call"; id: string; name: string; args: Record<string, unknown> }
   | { type: "tool-result"; id: string; name: string; result?: unknown; error?: string; durationMs: number }

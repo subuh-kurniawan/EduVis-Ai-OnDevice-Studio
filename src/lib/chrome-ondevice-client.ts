@@ -3,7 +3,7 @@ import { buildModelMessages, type IncomingMessage } from "./model-messages";
 import { validateOpenUISource } from "./openui-validator";
 import { PERSONA_PRESETS } from "./personas";
 import { allocateSystemPromptBudget, buildCompactOpenUISystemPrompt } from "./prompt-budget";
-import type { AttachmentItem, ChatMode, LiteRTStatus, StreamEvent } from "./types";
+import type { AttachmentItem, ChatMode, OnDeviceAIStatus, StreamEvent } from "./types";
 
 type RagHitItem = NonNullable<Extract<StreamEvent, { type: "meta" }>["ragHits"]>[number];
 
@@ -84,7 +84,7 @@ async function checkAvailability(
   return "unavailable";
 }
 
-export async function probeChromeOnDeviceStatus(): Promise<LiteRTStatus> {
+export async function probeChromeOnDeviceStatus(): Promise<OnDeviceAIStatus> {
   const checkedAt = Date.now();
   const started = performance.now();
   if (typeof window === "undefined") {
@@ -94,8 +94,6 @@ export async function probeChromeOnDeviceStatus(): Promise<LiteRTStatus> {
       latencyMs: null,
       models: [],
       defaultModel: "",
-      busy: false,
-      queueLength: 0,
       error: "Chrome On-Device AI hanya berjalan di browser.",
       checkedAt,
     };
@@ -142,8 +140,6 @@ export async function probeChromeOnDeviceStatus(): Promise<LiteRTStatus> {
             latencyMs: Math.round(performance.now() - started),
             models: lanModels,
             defaultModel: lanModels[0]!,
-            busy: false,
-            queueLength: 0,
             checkedAt,
           };
         }
@@ -159,8 +155,6 @@ export async function probeChromeOnDeviceStatus(): Promise<LiteRTStatus> {
     latencyMs,
     models,
     defaultModel: models[0] || "",
-    busy: false,
-    queueLength: 0,
     error: online
       ? undefined
       : `Chrome Built-in AI tidak tersedia (status: ${fallbackState}). Pastikan memakai Chrome 138+/Dev di localhost/HTTPS dan aktifkan flags di chrome://flags, atau buka di Chrome Host untuk berbagi via LAN.`,

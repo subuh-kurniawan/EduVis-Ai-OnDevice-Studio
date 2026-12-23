@@ -43,30 +43,35 @@ import type {
   VectorSearchResult,
 } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = path.resolve(process.env.EDUVIS_DATA_DIR?.trim() || path.join(process.cwd(), ".data"));
 
 function resolveDbPath(): string {
-  const custom = process.env.LITERT_DB_PATH?.trim();
-  return custom ? path.resolve(custom) : path.join(DATA_DIR, "litert-openui.db");
+  const custom = process.env.EDUVIS_DB_PATH?.trim() || process.env.LITERT_DB_PATH?.trim();
+  const dbPath = custom ? path.resolve(custom) : path.join(DATA_DIR, "eduvis.db");
+  const legacyDbPath = path.join(path.dirname(dbPath), "litert-openui.db");
+  if (!fs.existsSync(dbPath) && fs.existsSync(legacyDbPath)) {
+    fs.renameSync(legacyDbPath, dbPath);
+  }
+  return dbPath;
 }
 
 declare global {
-  var __litertOpenUIDb: DatabaseSync | undefined;
-  var __litertOpenUIDbPath: string | undefined;
+  var __eduvisDb: DatabaseSync | undefined;
+  var __eduvisDbPath: string | undefined;
 }
 
 function getDb(): DatabaseSync {
   const dbPath = resolveDbPath();
-  if (globalThis.__litertOpenUIDb && globalThis.__litertOpenUIDbPath === dbPath) {
-    return globalThis.__litertOpenUIDb;
+  if (globalThis.__eduvisDb && globalThis.__eduvisDbPath === dbPath) {
+    return globalThis.__eduvisDb;
   }
-  if (globalThis.__litertOpenUIDb && globalThis.__litertOpenUIDbPath !== dbPath) {
+  if (globalThis.__eduvisDb && globalThis.__eduvisDbPath !== dbPath) {
     try {
-      globalThis.__litertOpenUIDb.close();
+      globalThis.__eduvisDb.close();
     } catch {
       // ignore
     }
-    globalThis.__litertOpenUIDb = undefined;
+    globalThis.__eduvisDb = undefined;
     documentChunksCache.clear();
   }
 
@@ -465,8 +470,8 @@ function getDb(): DatabaseSync {
     insertGallery.run(s.id, s.title, s.shortcut, s.category, s.mode, s.personaId ?? null, s.template, seedNow + i, seedNow + i);
   }
 
-  globalThis.__litertOpenUIDb = db;
-  globalThis.__litertOpenUIDbPath = dbPath;
+  globalThis.__eduvisDb = db;
+  globalThis.__eduvisDbPath = dbPath;
   return db;
 }
 

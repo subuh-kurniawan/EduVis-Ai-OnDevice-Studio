@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPT_DIR.parent
 ENGINE_DIR = Path(
-    os.environ.get("LITERT_TTS_DATA_DIR", str(ROOT_DIR / "tts_engine"))
+    os.environ.get("EDUVIS_TTS_DATA_DIR", str(ROOT_DIR / "tts_engine"))
 ).expanduser()
 VENV_DIR = ENGINE_DIR / ".venv_tts"
 SETUP_MARKER = VENV_DIR / ".eduvis-tts-setup-complete"
@@ -40,7 +40,7 @@ PIPER_MODEL_SHA256 = "cb18ababdd66fd6562b4b8b5c186865d6122a0ade0755c8483c44467f3
 PIPER_CONFIG_SHA256 = "1ef677072668a5e172e0759b1d3871f129009d1167f093325a17607f7add5ad7"
 REQUIREMENTS_FILE = Path(
     os.environ.get(
-        "LITERT_TTS_REQUIREMENTS_FILE",
+        "EDUVIS_TTS_REQUIREMENTS_FILE",
         str(ROOT_DIR / "tts_engine" / "requirements-live.txt"),
     )
 ).expanduser()

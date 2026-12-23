@@ -1,9 +1,9 @@
 import { loadGeminiTtsApiKeys } from "@/lib/gemini-tts-settings";
 
-export const TTS_VOICE_STORAGE_KEY = "litert_live_voice_id";
-export const TTS_SPEED_STORAGE_KEY = "litert_tts_speed";
-export const TTS_STYLE_STORAGE_KEY = "litert_tts_style";
-export const TTS_PREFS_UPDATED_EVENT = "litert-tts-prefs-updated";
+export const TTS_VOICE_STORAGE_KEY = "eduvis_live_voice_id";
+export const TTS_SPEED_STORAGE_KEY = "eduvis_tts_speed";
+export const TTS_STYLE_STORAGE_KEY = "eduvis_tts_style";
+export const TTS_PREFS_UPDATED_EVENT = "eduvis-tts-prefs-updated";
 
 export interface TtsPreferences {
   voiceId: string;
@@ -66,10 +66,17 @@ export function loadTtsPreferences(): TtsPreferences {
     return { voiceId: "", speed: 1.0, style: "natural" };
   }
   try {
-    const voiceId = window.localStorage.getItem(TTS_VOICE_STORAGE_KEY) ?? "";
-    const rawSpeed = window.localStorage.getItem(TTS_SPEED_STORAGE_KEY);
+    const voiceId =
+      window.localStorage.getItem(TTS_VOICE_STORAGE_KEY) ??
+      window.localStorage.getItem("litert_live_voice_id") ??
+      "";
+    const rawSpeed =
+      window.localStorage.getItem(TTS_SPEED_STORAGE_KEY) ??
+      window.localStorage.getItem("litert_tts_speed");
     const parsedSpeed = rawSpeed === null ? 1.0 : Number(rawSpeed);
-    const rawStyle = window.localStorage.getItem(TTS_STYLE_STORAGE_KEY);
+    const rawStyle =
+      window.localStorage.getItem(TTS_STYLE_STORAGE_KEY) ??
+      window.localStorage.getItem("litert_tts_style");
     return {
       voiceId: voiceId.trim(),
       speed: clampTtsSpeed(parsedSpeed),

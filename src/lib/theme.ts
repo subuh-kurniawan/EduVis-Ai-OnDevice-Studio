@@ -6,7 +6,7 @@ export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
 const STORAGE_KEY = "color-scheme";
-const THEME_EVENT = "litert-theme-change";
+const THEME_EVENT = "eduvis-theme-change";
 
 function applyMetaColorScheme(pref: ThemePreference) {
   if (typeof document === "undefined") return;
@@ -26,11 +26,11 @@ function syncNativeWindowTheme(preference: ThemePreference, resolved: ResolvedTh
       window as unknown as {
         webkit?: {
           messageHandlers?: {
-            litertNative?: { postMessage?: (payload: Record<string, unknown>) => void };
+            eduvisNative?: { postMessage?: (payload: Record<string, unknown>) => void };
           };
         };
       }
-    ).webkit?.messageHandlers?.litertNative;
+    ).webkit?.messageHandlers?.eduvisNative;
     bridge?.postMessage?.({ action: "themeChanged", preference, resolved });
   } catch {
     // ignore outside native WKWebView

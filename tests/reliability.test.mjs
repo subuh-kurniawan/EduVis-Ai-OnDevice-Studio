@@ -108,29 +108,16 @@ const memoryExtractorModule = loadTypeScriptModule("src/lib/memory-extractor.ts"
   "./rag": ragModule,
 });
 const promptBudgetModule = loadTypeScriptModule("src/lib/prompt-budget.ts");
-const agentRuntimeModule = loadTypeScriptModule("src/lib/agent-runtime.ts", {
-  ai: requireFromTest("ai"),
-});
-const modelRouterModule = loadTypeScriptModule("src/lib/model-router.ts");
+const agentRuntimeModule = loadTypeScriptModule("src/lib/agent-runtime.ts");
 const followupsModule = loadTypeScriptModule("src/lib/followups.ts");
 const responseActionsModule = loadTypeScriptModule("src/lib/response-actions.ts");
 const intentRouterModule = loadTypeScriptModule("src/lib/intent-router.ts");
 const textDiffModule = loadTypeScriptModule("src/lib/text-diff.ts");
 const personasModule = loadTypeScriptModule("src/lib/personas.ts");
-const {
-  LiteRTInferenceQueue,
-  LiteRTModelProbeCache,
-  LiteRTQueueFullError,
-  getLiteRTInferenceQueue,
-  getLiteRTProbeCache,
-} = loadTypeScriptModule("src/lib/litert-queue.ts");
 const { buildModelMessages } = loadTypeScriptModule("src/lib/model-messages.ts", {
   "./data-profiler": dataProfilerModule,
   "./prompt-budget": promptBudgetModule,
 });
-void modelRouterModule;
-void getLiteRTInferenceQueue;
-void getLiteRTProbeCache;
 const {
   buildTtsRequestPayload,
   clampTtsSpeed,
@@ -164,10 +151,10 @@ test("translates static UI copy and preserves unknown or Indonesian text", () =>
   assert.equal(translateUi("Kerja", "en"), "Work");
   assert.equal(
     translateUi(
-      "Memilih model LiteRT-LM lokal paling pas secara otomatis per pertanyaan (cepat, penalaran mendalam, atau Vision) dengan badge alasan transparan.",
+      "Menggunakan Chrome On-Device AI untuk menjalankan pertanyaan, penalaran mendalam, dan Vision langsung di browser.",
       "en",
     ),
-    "Automatically selects the best local LiteRT-LM model for each question—fast, deep reasoning, or vision—with a transparent reason badge.",
+    "Uses Chrome On-Device AI to run questions, deep reasoning, and Vision directly in the browser.",
   );
   assert.equal(
     translateUi(
@@ -188,10 +175,10 @@ const {
   isNativeAdmin,
   setBrowserSessionCookie,
 } = loadTypeScriptModule("src/lib/browser-session.ts");
-const tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "litert-openui-test-"));
+const tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "eduvis-openui-test-"));
 const tempDbPath = path.join(tempDbDir, "test.db");
-const prevDbPath = process.env.LITERT_DB_PATH;
-process.env.LITERT_DB_PATH = tempDbPath;
+const prevDbPath = process.env.EDUVIS_DB_PATH;
+process.env.EDUVIS_DB_PATH = tempDbPath;
 const mcpHubModule = loadTypeScriptModule("src/lib/mcp-hub.ts");
 const dbModule = loadTypeScriptModule("src/lib/db.ts", {
   "./mcp-hub": mcpHubModule,
@@ -201,30 +188,28 @@ const dbModule = loadTypeScriptModule("src/lib/db.ts", {
 const {
   convertUnits,
   executeLocalTool,
-  inspectLiteRTRuntime,
   resolveSafeWorkspacePath,
   runSafeLocalJs,
 } = loadTypeScriptModule("src/lib/local-tools.ts", {
   "./data-profiler": dataProfilerModule,
   "./db": dbModule,
   "./mcp-hub": inertModule,
-  "./litert-queue": { getLiteRTInferenceQueue, getLiteRTProbeCache },
   "./openui-validator": { validateOpenUISource },
   "./rag": ragModule,
 });
 
 after(() => {
   try {
-    globalThis.__litertOpenUIDb?.close();
+    globalThis.__eduvisDb?.close();
   } catch {
     // ignore
   }
-  globalThis.__litertOpenUIDb = undefined;
-  globalThis.__litertOpenUIDbPath = undefined;
+  globalThis.__eduvisDb = undefined;
+  globalThis.__eduvisDbPath = undefined;
   if (prevDbPath === undefined) {
-    delete process.env.LITERT_DB_PATH;
+    delete process.env.EDUVIS_DB_PATH;
   } else {
-    process.env.LITERT_DB_PATH = prevDbPath;
+    process.env.EDUVIS_DB_PATH = prevDbPath;
   }
   fs.rmSync(tempDbDir, { recursive: true, force: true });
 });
@@ -544,7 +529,6 @@ test("parseMarkdownBlocks keeps incomplete stream fences as unclosed code", () =
 test("parses every declared NDJSON stream event shape", () => {
   const events = [
     { type: "meta", model: "local", mode: "chat", startedAt: 1, ragHits: [] },
-    { type: "queue", position: 2 },
     { type: "reasoning", delta: "Berpikir" },
     { type: "tool-call", id: "tool-1", name: "calculator", args: { expression: "1+1" } },
     { type: "tool-result", id: "tool-1", name: "calculator", result: 2, durationMs: 1 },
@@ -585,7 +569,7 @@ test("rejects spoofed native admin cookie from LAN and proxied requests", () => 
   const mkReq = (headers, adminCookie = "1") => ({
     headers: new Headers(headers),
     cookies: {
-      get: (name) => (name === "litert_native_admin" ? { value: adminCookie } : undefined),
+      get: (name) => (name === "eduvis_native_admin" ? { value: adminCookie } : undefined),
     },
   });
 
@@ -599,7 +583,7 @@ test("rejects spoofed native admin cookie from LAN and proxied requests", () => 
 
   const lanProxiedReq = mkReq({
     host: "127.0.0.1:3000",
-    "x-litert-lan-proxy": "1",
+    "x-eduvis-lan-proxy": "1",
     "x-forwarded-for": "192.168.1.25",
     "x-forwarded-host": "192.168.1.2:3444",
   });
@@ -652,48 +636,6 @@ test("executes convert_units through the local tool registry and validates its i
     executeLocalTool("convert_units", { value: "2", fromUnit: "km", toUnit: "m" }, {}),
     /Parameter tidak valid/,
   );
-});
-
-test("reports local LiteRT models and queue status without invoking inference", async () => {
-  const diagnostic = await inspectLiteRTRuntime("gemma-4-E2B-it", {
-    fetchImpl: async () => Response.json({
-      data: [{ id: "gemma-4-E2B-it" }, { id: "gemma3-1b-it-int4" }],
-    }),
-    probeCache: new LiteRTModelProbeCache(0),
-    queue: { getStats: () => ({ busy: true, queueLength: 2, activeStartedAt: Date.now() }) },
-  });
-  assert.equal(diagnostic.online, true);
-  assert.deepEqual(diagnostic.modelIds, ["gemma-4-E2B-it", "gemma3-1b-it-int4"]);
-  assert.equal(diagnostic.requestedModel.available, true);
-  assert.deepEqual(diagnostic.queue, { busy: true, waiting: 2 });
-});
-
-test("reports offline LiteRT runtime failures explicitly", async () => {
-  const diagnostic = await inspectLiteRTRuntime(undefined, {
-    fetchImpl: async () => {
-      throw new Error("backend tidak aktif");
-    },
-    probeCache: new LiteRTModelProbeCache(0),
-    queue: { getStats: () => ({ busy: false, queueLength: 0, activeStartedAt: null }) },
-  });
-  assert.equal(diagnostic.online, false);
-  assert.match(diagnostic.error, /backend tidak aktif/);
-});
-
-test("selects the unit conversion tool for conversion requests", () => {
-  const active = agentRuntimeModule.selectActiveToolNames(
-    "Konversi 10 km ke mile",
-    { calculate: {}, convert_units: {}, search_knowledge: {} },
-  );
-  assert.ok(active.includes("convert_units"));
-});
-
-test("selects the LiteRT diagnostic tool for local runtime status questions", () => {
-  const active = agentRuntimeModule.selectActiveToolNames(
-    "Model apa saja yang tersedia di runtime LiteRT?",
-    { inspect_litert_runtime: {}, search_knowledge: {} },
-  );
-  assert.ok(active.includes("inspect_litert_runtime"));
 });
 
 test("rejects sibling prefix bypass and .env paths in resolveSafeWorkspacePath", () => {
@@ -759,94 +701,13 @@ test("isolates documents, memories, prompt templates, and cascades bookmark dele
   assert.equal(dbModule.listBookmarks("session-a").length, 0);
 });
 
-test("LiteRTInferenceQueue serializes concurrent requests FIFO and supports aborting queued waiters", async () => {
-  const queue = new LiteRTInferenceQueue();
-  let active = 0;
-  let maxActive = 0;
-  const order = [];
-
-  const runJob = async (name, delayMs, signal, onPos) => {
-    const release = await queue.acquire(signal, onPos);
-    active++;
-    maxActive = Math.max(maxActive, active);
-    order.push(`start:${name}`);
-    try {
-      await new Promise((r) => setTimeout(r, delayMs));
-      order.push(`end:${name}`);
-    } finally {
-      active--;
-      release();
-    }
-  };
-
-  const ac2 = new AbortController();
-  const pos2 = [];
-  const pos3 = [];
-
-  const p1 = runJob("A", 20);
-  const p2 = runJob("B", 10, ac2.signal, (p) => pos2.push(p));
-  const p3 = runJob("C", 10, undefined, (p) => pos3.push(p));
-
-  const midStats = queue.getStats();
-  assert.equal(midStats.busy, true);
-  assert.equal(midStats.queueLength, 2);
-  assert.equal(typeof midStats.activeStartedAt, "number");
-  assert.deepEqual(pos2, [1]);
-  assert.deepEqual(pos3, [2]);
-
-  ac2.abort();
-  await assert.rejects(p2, (err) => err?.name === "AbortError");
-  assert.deepEqual(pos3, [2, 1]);
-
-  await Promise.all([p1, p3]);
-  assert.equal(maxActive, 1);
-  assert.deepEqual(order, ["start:A", "end:A", "start:C", "end:C"]);
-  assert.deepEqual(queue.getStats(), { busy: false, queueLength: 0, activeStartedAt: null });
-});
-
-test("LiteRTModelProbeCache serves cached models while busy and deduplicates cold probes", async () => {
-  const cache = new LiteRTModelProbeCache(30_000);
-  let fetchCount = 0;
-  const fakeFetch = async () => {
-    fetchCount++;
-    await new Promise((r) => setTimeout(r, 10));
-    return new Response(JSON.stringify({ data: [{ id: "gemma4-e2b" }] }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  };
-
-  const [r1, r2] = await Promise.all([
-    cache.probe("http://127.0.0.1:1235/v1", "local", { fetchImpl: fakeFetch }),
-    cache.probe("http://127.0.0.1:1235/v1", "local", { fetchImpl: fakeFetch }),
-  ]);
-  assert.equal(fetchCount, 1);
-  assert.deepEqual(r1.models, ["gemma4-e2b"]);
-  assert.deepEqual(r2.models, ["gemma4-e2b"]);
-
-  const busyRes = await cache.probe("http://127.0.0.1:1235/v1", "local", {
-    busy: true,
-    fetchImpl: fakeFetch,
-  });
-  assert.equal(fetchCount, 1);
-  assert.deepEqual(busyRes.models, ["gemma4-e2b"]);
-
-  const forcedRes = await cache.probe("http://127.0.0.1:1235/v1", "local", {
-    busy: true,
-    forceRefresh: true,
-    fetchImpl: fakeFetch,
-  });
-  assert.equal(fetchCount, 2);
-  assert.deepEqual(forcedRes.models, ["gemma4-e2b"]);
-});
-
 test("preserves cookie session across HTTP/HTTPS origins and detects iOS/mobile devices accurately", () => {
   const cookieId = "11111111-1111-4111-8111-111111111111";
   const headerId = "22222222-2222-4222-8222-222222222222";
 
   const reqWithBoth = {
     headers: new Headers({
-      "x-litert-browser-session": headerId,
+      "x-eduvis-browser-session": headerId,
       "x-forwarded-for": "::ffff:192.168.1.44",
       "user-agent":
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
@@ -861,7 +722,7 @@ test("preserves cookie session across HTTP/HTTPS origins and detects iOS/mobile 
 
   const reqHeaderOnly = {
     headers: new Headers({
-      "x-litert-browser-session": headerId,
+      "x-eduvis-browser-session": headerId,
       "user-agent":
         "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/132.0 Mobile/15E148 Safari/605.1.15",
     }),
@@ -1541,7 +1402,7 @@ test("buildChartDataTable exposes accessible headers and fallback labels", () =>
   assert.equal(buildChartDataTable({ data: { datasets: [] } }), null);
 });
 
-test("memory-extractor, intent-router, text-diff, and bounded inference queue work cleanly", async () => {
+test("memory-extractor, intent-router, and text-diff work cleanly", async () => {
   const { extractCandidateMemories } = memoryExtractorModule;
   const { detectPromptIntent } = intentRouterModule;
   const { computeLineDiff } = textDiffModule;
@@ -1557,19 +1418,9 @@ test("memory-extractor, intent-router, text-diff, and bounded inference queue wo
   assert.ok(diff.some((d) => d.type === "del" && d.text === "b"));
   assert.ok(diff.some((d) => d.type === "add" && d.text === "x"));
 
-  const queue = new LiteRTInferenceQueue({ maxQueueSize: 1 });
-  const rel1 = await queue.acquire();
-  const secondPromise = queue.acquire();
-  await assert.rejects(
-    queue.acquire(),
-    (err) => err instanceof LiteRTQueueFullError,
-  );
-  rel1();
-  const rel2 = await secondPromise;
-  rel2();
 });
 
-test("OpenUI v1.3.1 InteractiveQuiz object options, editMode mergeOpenUIPatch, anti-loop stopWhen, dynamic followups, and plain-text copy", () => {
+test("OpenUI quiz options, editMode mergeOpenUIPatch, dynamic followups, and plain-text copy", () => {
   // 1. InteractiveQuiz tolerates object options + string answerIndex (Gemma 4 E2B pattern)
   const quizSrc = `root = Col([InteractiveQuiz("Kuis Keamanan Jaringan", [{ question: "Apa fungsi firewall?", options: [{ label: "A", text: "Menyaring lalu lintas jaringan" }, { label: "B", text: "Menambah RAM" }], answerIndex: "A", explanation: "Firewall memfilter paket jaringan." }])])`;
   const quizRes = validateOpenUISource(quizSrc);
@@ -1583,29 +1434,7 @@ test("OpenUI v1.3.1 InteractiveQuiz object options, editMode mergeOpenUIPatch, a
   assert.match(merged.source, /Laporan Q4/);
   assert.match(merged.source, /Ringkasan awal/);
 
-  // 3. Anti-loop stopWhen triggers on 2 consecutive identical tool calls
-  const conditions = agentRuntimeModule.createAgentStopConditions(6);
-  const loopPredicate = conditions[1];
-  assert.equal(
-    loopPredicate({
-      steps: [
-        { toolCalls: [{ toolName: "calculate", input: { expression: "2+2" } }] },
-        { toolCalls: [{ toolName: "calculate", input: { expression: "2+2" } }] },
-      ],
-    }),
-    true,
-  );
-  assert.equal(
-    loopPredicate({
-      steps: [
-        { toolCalls: [{ toolName: "calculate", input: { expression: "2+2" } }] },
-        { toolCalls: [{ toolName: "calculate", input: { expression: "3+3" } }] },
-      ],
-    }),
-    false,
-  );
-
-  // 4. Dynamic contextual follow-ups adapt per content type
+  // 3. Dynamic contextual follow-ups adapt per content type
   const quizFollowUps = followupsModule.getContextualFollowUps(
     { id: "m1", role: "assistant", content: quizSrc },
     [{ id: "a1", messageId: "m1", kind: "openui", title: "Kuis", language: "openui-lang", content: quizSrc }],
@@ -1621,11 +1450,11 @@ test("OpenUI v1.3.1 InteractiveQuiz object options, editMode mergeOpenUIPatch, a
   );
   assert.ok(mathFollowUps.some((f) => f.id === "math-calc"));
 
-  // 5. Plain text stripping
+  // 4. Plain text stripping
   const plain = responseActionsModule.stripMarkdownToPlainText("## Judul\n**Tebal** dan `kode`\n- Item 1");
   assert.equal(plain, "Judul\nTebal dan kode\n• Item 1");
 
-  // 6. SQLite mini_apps CRUD lifecycle
+  // 5. SQLite mini_apps CRUD lifecycle
   const createdApp = dbModule.createMiniApp({
     ownerId: "sess_test",
     title: "Kalkulator Pajak",
@@ -1650,8 +1479,7 @@ test("OpenUI v1.3.1 InteractiveQuiz object options, editMode mergeOpenUIPatch, a
   assert.equal(dbModule.listMiniApps("sess_test").some((a) => a.id === createdApp.id), false);
 });
 
-test("audit regression fixes: stream metadata, MCP tool selection, 0.xxx numbers, math precedence, and DB owner isolation", async () => {
-  const { selectActiveToolNames } = agentRuntimeModule;
+test("audit regression fixes: stream metadata, 0.xxx numbers, math precedence, and DB owner isolation", async () => {
   const { profileTabularText } = dataProfilerModule;
   const { isAllowedLocalMcpUrl } = mcpHubModule;
 
@@ -1691,14 +1519,7 @@ test("audit regression fixes: stream metadata, MCP tool selection, 0.xxx numbers
   assert.equal(doneEv?.metrics.autoModelReason, "fast text");
   assert.equal(doneEv?.metrics.ragHits?.length, 1);
 
-  // 2. selectActiveToolNames keeps bridged mcp__* tools
-  const active = selectActiveToolNames("halo", {
-    calculate: {},
-    mcp__local_crm__find_order: {},
-  });
-  assert.ok(active.includes("mcp__local_crm__find_order"));
-
-  // 3. data-profiler parses 0.123 as 0.123 (not 123) while keeping 150.000 as 150000
+  // 2. data-profiler parses 0.123 as 0.123 (not 123) while keeping 150.000 as 150000
   const profile = profileTabularText("rates.csv", "item,rate,price\nA,0.123,150.000\nB,0.500,200.000");
   assert.ok(profile);
   const rateCol = profile.columns.find((c) => c.name === "rate");
@@ -1708,7 +1529,7 @@ test("audit regression fixes: stream metadata, MCP tool selection, 0.xxx numbers
   assert.equal(priceCol?.min, 150000);
   assert.equal(priceCol?.max, 200000);
 
-  // 4. calculate tool handles unary minus vs power precedence properly
+  // 3. calculate tool handles unary minus vs power precedence properly
   const calcNeg = await executeLocalTool("calculate", { expression: "-2^2" }, {});
   assert.equal(calcNeg.result, -4);
   const calcParen = await executeLocalTool("calculate", { expression: "(-2)^2" }, {});

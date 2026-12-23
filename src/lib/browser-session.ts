@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
 
-export const BROWSER_SESSION_COOKIE = "litert_browser_session";
-export const NATIVE_ADMIN_COOKIE = "litert_native_admin";
-export const ACTIVE_SESSION_RESPONSE_HEADER = "x-litert-active-session";
+export const BROWSER_SESSION_COOKIE = "eduvis_browser_session";
+export const NATIVE_ADMIN_COOKIE = "eduvis_native_admin";
+export const ACTIVE_SESSION_RESPONSE_HEADER = "x-eduvis-active-session";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]", "::ffff:127.0.0.1"]);
 const UUID_RE = /^[a-f0-9-]{36}$/i;
@@ -20,7 +20,7 @@ function extractHostname(rawHost: string): string {
 }
 
 export function isLoopbackRequest(req: NextRequest | Request): boolean {
-  if (req.headers.get("x-litert-lan-proxy")) {
+  if (req.headers.get("x-eduvis-lan-proxy") || req.headers.get("x-litert-lan-proxy")) {
     return false;
   }
 
@@ -54,7 +54,11 @@ export function isLoopbackRequest(req: NextRequest | Request): boolean {
 }
 
 export function isNativeAdmin(req: NextRequest): boolean {
-  return isLoopbackRequest(req) && req.cookies.get(NATIVE_ADMIN_COOKIE)?.value === "1";
+  return (
+    isLoopbackRequest(req) &&
+    (req.cookies.get(NATIVE_ADMIN_COOKIE)?.value === "1" ||
+      req.cookies.get("litert_native_admin")?.value === "1")
+  );
 }
 
 export function getClientIp(req: NextRequest | Request): string {
@@ -94,11 +98,15 @@ export function detectSessionLabel(req: NextRequest, nativeAdmin: boolean): stri
 }
 
 export function getBrowserSession(req: NextRequest): { id: string; isNew: boolean } {
-  const existingCookie = req.cookies.get(BROWSER_SESSION_COOKIE)?.value;
+  const existingCookie =
+    req.cookies.get(BROWSER_SESSION_COOKIE)?.value ??
+    req.cookies.get("litert_browser_session")?.value;
   if (existingCookie && UUID_RE.test(existingCookie)) {
     return { id: existingCookie.toLowerCase(), isNew: false };
   }
-  const headerSession = req.headers.get("x-litert-browser-session");
+  const headerSession =
+    req.headers.get("x-eduvis-browser-session") ??
+    req.headers.get("x-litert-browser-session");
   if (headerSession && UUID_RE.test(headerSession)) {
     return { id: headerSession.toLowerCase(), isNew: false };
   }

@@ -636,7 +636,7 @@ export function GeminiLiveModal({
 
     isSpeakingQueueRef.current = true;
     setPhase("speaking");
-    setStatusNote("LiteRT-LM sedang berbicara... (ketuk orb untuk memotong)");
+    setStatusNote("Chrome On-Device AI sedang berbicara... (ketuk orb untuk memotong)");
 
     // Pre-warm only the next queued sentence to cap concurrent TTS requests at 2
     const nextItem = speechQueueRef.current[0];
@@ -828,7 +828,7 @@ export function GeminiLiveModal({
       setInterimText("");
       setLiveReply("");
       setPhase("thinking");
-      setStatusNote("Memproses di LiteRT-LM lokal...");
+      setStatusNote("Memproses di Chrome On-Device AI...");
 
       const forceFrame =
         /(lihat|gambar|layar|foto|kamera|baca|kode|error|tulisan|screen|what|see|read)/i.test(prompt);
@@ -896,7 +896,7 @@ export function GeminiLiveModal({
         });
 
         if (!res.ok || !res.body) {
-          throw new Error(`LiteRT-LM tidak merespons (HTTP ${res.status}).`);
+          throw new Error(`Chrome On-Device AI tidak merespons (HTTP ${res.status}).`);
         }
 
         const reader = res.body.getReader();
@@ -906,13 +906,7 @@ export function GeminiLiveModal({
         const processLine = (line: string) => {
           const ev = parseStreamEventLine(line);
           if (!ev) return;
-          if (ev.type === "queue") {
-            setStatusNote(
-              ev.position > 0
-                ? `Menunggu giliran server AI (antrean #${ev.position})...`
-                : "Memproses di LiteRT-LM lokal...",
-            );
-          } else if (ev.type === "text") {
+          if (ev.type === "text") {
             fullReply += ev.delta;
             sentenceBuf += ev.delta;
             setLiveReply(fullReply);
@@ -978,13 +972,13 @@ export function GeminiLiveModal({
           speechTurnPendingRef.current = false;
           if (isSpeakingQueueRef.current || speechQueueRef.current.length > 0) {
             setStatusNote(
-              err instanceof Error ? err.message : "Gagal terhubung ke LiteRT-LM lokal.",
+              err instanceof Error ? err.message : "Gagal terhubung ke Chrome On-Device AI.",
             );
             drainSpeechQueue();
           } else {
             setPhase("idle");
             setStatusNote(
-              err instanceof Error ? err.message : "Gagal terhubung ke LiteRT-LM lokal.",
+              err instanceof Error ? err.message : "Gagal terhubung ke Chrome On-Device AI.",
             );
           }
         }
@@ -1268,9 +1262,9 @@ export function GeminiLiveModal({
             />
             <div className="ws-live-top__titles">
               <h2 id={titleId} className="ws-live-top__title">
-                {translateUi("LiteRT Live · Suara &amp; Vision Real-Time")}</h2>
+                {translateUi("Chrome AI Live · Suara &amp; Vision Real-Time")}</h2>
               <div className="ws-live-top__sub">
-                {translateUi("Model: ")}{settings.model || "LiteRT-LM"} {translateUi(" · TTS:")}{" "}
+                {translateUi("Model: ")}{settings.model || "Chrome On-Device AI"} {translateUi(" · TTS:")}{" "}
                 {selectedVoiceId.startsWith("gemini:")
                   ? "Gemini Online"
                   : selectedVoiceId.startsWith("gemma4:")
@@ -1541,7 +1535,7 @@ export function GeminiLiveModal({
                     key={t.id}
                     className={`ws-live-turn ws-live-turn--${t.role}`}
                   >
-                    <strong>{t.role === "user" ? "Anda" : "LiteRT-LM"}</strong>
+                    <strong>{t.role === "user" ? "Anda" : "Chrome On-Device AI"}</strong>
                     {t.hasFrame && <span className="ws-badge ws-badge--ok"> {translateUi(" + Vision")}</span>}
                     <p>{t.text}</p>
                   </div>

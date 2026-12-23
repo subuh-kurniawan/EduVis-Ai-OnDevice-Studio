@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Compiles `macos/LiteRTStudio.swift` into the native EduVis Chrome On-Device AI Studio app
+Compiles `macos/EduVisStudio.swift` into the native EduVis Chrome On-Device AI Studio app
 bundle (`EduVis On-Device.app`) with a generated macOS .icns icon, full Info.plist
 permissions (Camera, Microphone, Speech, Local Network), and ad-hoc codesign.
 """
@@ -15,16 +15,16 @@ from datetime import datetime
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-SWIFT_SOURCE = PROJECT_DIR / "macos" / "LiteRTStudio.swift"
+SWIFT_SOURCE = PROJECT_DIR / "macos" / "EduVisStudio.swift"
 APP_NAME = "EduVis Chrome On-Device AI Studio"
 APP_BUNDLE = Path(
     os.environ.get(
-        "LITERT_MACOS_APP_BUNDLE",
+        "EDUVIS_MACOS_APP_BUNDLE",
         str(PROJECT_DIR / "EduVis On-Device.app"),
     )
 )
-EXECUTABLE_NAME = "LiteRTStudio"
-PORTABLE_APP = os.environ.get("LITERT_PORTABLE_APP") == "1"
+EXECUTABLE_NAME = "EduVisStudio"
+PORTABLE_APP = os.environ.get("EDUVIS_PORTABLE_APP") == "1"
 
 ICON_GEN_SWIFT = r"""
 import Cocoa
@@ -95,7 +95,7 @@ def build_app():
     sdk_path = run_checked([xcrun, "--show-sdk-path", "--sdk", "macosx"], "Deteksi macOS SDK")
     arch = platform.machine() or "arm64"
     target_triple = f"{arch}-apple-macosx13.0"
-    module_cache = Path(tempfile.gettempdir()) / "litert-studio-swift-cache"
+    module_cache = Path(tempfile.gettempdir()) / "eduvis-studio-swift-cache"
     module_cache.mkdir(parents=True, exist_ok=True)
 
     contents_dir = APP_BUNDLE / "Contents"
@@ -164,7 +164,7 @@ def build_app():
         "CFBundleDisplayName": APP_NAME,
         "CFBundleExecutable": EXECUTABLE_NAME,
         "CFBundleIconFile": f"{EXECUTABLE_NAME}.icns",
-        "CFBundleIdentifier": "com.litert.studio",
+        "CFBundleIdentifier": "com.eduvis.studio",
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundleName": APP_NAME,
         "CFBundlePackageType": "APPL",
@@ -181,14 +181,14 @@ def build_app():
             "NSAllowsLocalNetworking": True,
             "NSAllowsArbitraryLoadsInWebContent": True,
         },
-        "LiteRTWebPort": 47832,
-        "LiteRTHttpsPort": 3444,
+        "EduVisWebPort": 47832,
+        "EduVisHttpsPort": 3444,
     }
     if PORTABLE_APP:
-        info_plist["LiteRTPortableBundle"] = True
+        info_plist["EduVisPortableBundle"] = True
     else:
-        info_plist["LiteRTProjectDirectory"] = str(PROJECT_DIR)
-        info_plist["LiteRTPythonExecutable"] = sys.executable
+        info_plist["EduVisProjectDirectory"] = str(PROJECT_DIR)
+        info_plist["EduVisPythonExecutable"] = sys.executable
     with (contents_dir / "Info.plist").open("wb") as f:
         plistlib.dump(info_plist, f)
 
@@ -196,7 +196,7 @@ def build_app():
     xattr = shutil.which("xattr")
     if xattr:
         subprocess.run([xattr, "-cr", str(APP_BUNDLE)], check=False)
-    if codesign and os.environ.get("LITERT_SKIP_ADHOC_SIGN") != "1":
+    if codesign and os.environ.get("EDUVIS_SKIP_ADHOC_SIGN") != "1":
         run_checked(
             [codesign, "--force", "--deep", "--sign", "-", str(APP_BUNDLE)],
             "Ad-hoc codesign EduVis On-Device.app",
