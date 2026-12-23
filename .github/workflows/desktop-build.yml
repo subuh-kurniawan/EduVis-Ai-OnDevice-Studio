@@ -41,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build native installer
-        run: npm run desktop:package
+        run: npm run build:platform
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:

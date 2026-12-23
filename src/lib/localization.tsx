@@ -99,7 +99,7 @@ const englishCopy: Record<string, string> = {
   "Dokumen Lokal (RAG)": "Local Documents (RAG)",
   "Dokumen OCR": "OCR Document",
   "Editor perbaikan lokal OpenUI": "Local OpenUI Repair Editor",
-  "EduVis LiteRT Studio · Percakapan": "EduVis LiteRT Studio · Conversation",
+  "EduVis Chrome On-Device AI Studio · Percakapan": "EduVis Chrome On-Device AI Studio · Conversation",
   "Eksekusi dihentikan sebelum model menghasilkan jawaban.": "Execution stopped before the model generated a response.",
   "Ekspor atau pulihkan seluruh chat, memori, workflow kustom, dan server MCP dalam 1 file JSON lokal.": "Export or restore all chats, memories, custom workflows, and MCP servers in a single local JSON file.",
   "Ekspor Percakapan": "Export Conversation",

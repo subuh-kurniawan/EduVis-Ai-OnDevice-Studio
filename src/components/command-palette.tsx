@@ -315,7 +315,7 @@ export function CommandPalette({
       {...({ closedby: "any" } as Record<string, string>)}
     >
       <h2 id={titleId} className="visually-hidden">
-        {translateUi("Command Palette EduVis LiteRT Studio")}</h2>
+        {translateUi("Command Palette EduVis Chrome On-Device AI Studio")}</h2>
       <div className="ws-dialog__search">
         <SearchIcon size={16} />
         <input

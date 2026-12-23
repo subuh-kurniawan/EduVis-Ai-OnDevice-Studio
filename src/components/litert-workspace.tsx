@@ -13,6 +13,7 @@ import {
 } from "@/lib/artifacts";
 import { MINI_APPS_UPDATED_EVENT } from "./mini-app-shelf";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { downloadText } from "@/lib/download";
 import {
   buildWordCompatibleHtmlExport,
   collectExportStyles,
@@ -306,6 +307,15 @@ export default function LiteRTWorkspace() {
   }, [messages]);
   const [settings, setSettings] = useState<ThreadSettings>(DEFAULT_THREAD_SETTINGS);
   const [conversationFontSize, setConversationFontSize] = useState(DEFAULT_CONVERSATION_FONT_SIZE);
+  const [isCompactHeader, setIsCompactHeader] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 520px)");
+    const updateCompactHeader = () => setIsCompactHeader(mediaQuery.matches);
+    updateCompactHeader();
+    mediaQuery.addEventListener("change", updateCompactHeader);
+    return () => mediaQuery.removeEventListener("change", updateCompactHeader);
+  }, []);
 
   // Documents (RAG) & composer attachments
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
@@ -2427,13 +2437,11 @@ export default function LiteRTWorkspace() {
   const handleExportMarkdown = useCallback(() => {
     if (messages.length === 0) return;
     const md = exportThreadAsMarkdown(activeTitle, messages);
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "chat"}.md`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(
+      md,
+      `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "chat"}.md`,
+      "text/markdown;charset=utf-8",
+    );
     showToast("Percakapan diekspor sebagai Markdown.");
   }, [activeTitle, messages, showToast]);
 
@@ -2445,15 +2453,11 @@ export default function LiteRTWorkspace() {
       settings,
       messages,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "chat"}.json`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(
+      JSON.stringify(payload, null, 2),
+      `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "chat"}.json`,
+      "application/json;charset=utf-8",
+    );
     showToast("Percakapan diekspor sebagai JSON.");
   }, [activeTitle, settings, messages, showToast]);
 
@@ -2485,13 +2489,11 @@ export default function LiteRTWorkspace() {
         collectExportStyles(document),
         resolvedTheme,
       );
-      const blob = new Blob([html], { type: "application/msword;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "chat"}.doc`;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadText(
+        html,
+        `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "chat"}.doc`,
+        "application/msword;charset=utf-8",
+      );
       showToast("Percakapan Word (.doc) berhasil diunduh.");
     } catch (error) {
       setErrorBanner(
@@ -2591,13 +2593,11 @@ export default function LiteRTWorkspace() {
           : undefined,
         renderChart: (code) => chartImages.get(code.trim()),
       });
-      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "laporan-litert"}.html`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadText(
+        html,
+        `${activeTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "laporan-litert"}.html`,
+        "text/html;charset=utf-8",
+      );
       showToast("Laporan HTML / Siap Cetak PDF berhasil diunduh.");
     } catch (error) {
       setErrorBanner(
@@ -2625,6 +2625,25 @@ export default function LiteRTWorkspace() {
       }
     }
   }, []);
+
+  const beginOfflineMicDictation = useCallback(async (fallbackReason?: string) => {
+    try {
+      const session = await startOfflineMicRecording();
+      micSessionRef.current = session;
+      setIsDictating(true);
+      showToast(
+        fallbackReason
+          ? `${fallbackReason} Dialihkan ke rekaman suara offline (klik lagi untuk transkripsi).`
+          : "Merekam suara offline... Klik lagi untuk transkripsi.",
+      );
+    } catch (err) {
+      setIsDictating(false);
+      setErrorBanner(
+        fallbackReason ||
+          (err instanceof Error ? err.message : "Gagal mengakses mikrofon."),
+      );
+    }
+  }, [showToast]);
 
   useEffect(() => {
     const onNativeSpeech = (event: Event) => {
@@ -2654,12 +2673,16 @@ export default function LiteRTWorkspace() {
         }
       } else if (detail.type === "error") {
         setIsDictating(false);
-        if (detail.message) setErrorBanner(detail.message);
+        if (!micSessionRef.current && typeof navigator.mediaDevices?.getUserMedia === "function") {
+          void beginOfflineMicDictation(detail.message || "Dikte macOS tidak tersedia.");
+        } else if (detail.message) {
+          setErrorBanner(detail.message);
+        }
       }
     };
     window.addEventListener("litert-native-speech", onNativeSpeech);
     return () => window.removeEventListener("litert-native-speech", onNativeSpeech);
-  }, [syncVoiceDetectedLanguage]);
+  }, [beginOfflineMicDictation, syncVoiceDetectedLanguage]);
 
   // Voice Input: Native macOS SFSpeechRecognizer, Browser SpeechRecognition (auto-submit), or Offline Sherpa-ONNX ASR
   const handleToggleDictation = useCallback(async () => {
@@ -2820,15 +2843,8 @@ export default function LiteRTWorkspace() {
       }
     }
 
-    try {
-      const session = await startOfflineMicRecording();
-      micSessionRef.current = session;
-      setIsDictating(true);
-      showToast("Merekam suara offline... Klik lagi untuk transkripsi.");
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Gagal mengakses mikrofon.");
-    }
-  }, [inputText, isDictating, isStreaming, locale, showToast, syncVoiceDetectedLanguage]);
+    await beginOfflineMicDictation();
+  }, [beginOfflineMicDictation, inputText, isDictating, isStreaming, locale, showToast, syncVoiceDetectedLanguage]);
 
   // Screen Capture -> Gemma 4 Vision (native macOS screencapture bridge or browser DisplayMedia fallback)
   const handleCaptureScreen = useCallback(async () => {
@@ -3421,7 +3437,15 @@ export default function LiteRTWorkspace() {
                       <option value="auto">{translateUi("✦ Auto (Cerdas)")}</option>
                       {status.models.map((m) => (
                         <option key={m} value={m}>
-                          {m}
+                          {isCompactHeader
+                            ? m === "chrome-gemini-nano"
+                              ? "Gemini Nano"
+                              : m === "chrome-gemini-nano-multimodal"
+                                ? "Gemini MM"
+                                : m === "chrome-summarizer"
+                                  ? "Summarizer"
+                                  : m
+                            : m}
                         </option>
                       ))}
                     </>
@@ -3713,7 +3737,7 @@ export default function LiteRTWorkspace() {
             <div className="ws-feed__inner" data-export-root="conversation">
               <div className="ws-print-title">
                 <h1>{activeTitle}</h1>
-                <p>{translateUi("EduVis LiteRT Studio · Percakapan")}</p>
+                <p>{translateUi("EduVis Chrome On-Device AI Studio · Percakapan")}</p>
               </div>
               {inspectedSessionLabel && (
                 <div className="ws-alert ws-alert--info" role="status" style={{ justifyContent: "space-between" }}>
@@ -3761,7 +3785,7 @@ export default function LiteRTWorkspace() {
                           : translateUi("Workspace AI 100% Lokal")}
                       </span>
                     </span>
-                    <h1 className="ws-welcome__title">{translateUi("EduVis LiteRT Studio")}</h1>
+                    <h1 className="ws-welcome__title">{translateUi("EduVis Chrome On-Device AI Studio")}</h1>
                     <p className="ws-welcome__sub">
                       {translateUi("Workspace AI lokal berbasis LiteRT-LM dengan Generative UI, Agent, RAG dokumen, dan Canvas interaktif. Privat 100% di perangkat Anda.")}</p>
                   </div>

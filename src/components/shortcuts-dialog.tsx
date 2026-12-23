@@ -73,7 +73,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <SparklesIcon size={15} />
           <h2 id={titleId} style={{ fontSize: "14px", fontWeight: 650 }}>
-            {translateUi("Pintasan Keyboard EduVis LiteRT Studio")}</h2>
+            {translateUi("Pintasan Keyboard EduVis Chrome On-Device AI Studio")}</h2>
         </div>
         <button
           type="button"

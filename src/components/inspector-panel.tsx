@@ -5,6 +5,7 @@ import { translateUi } from "@/lib/localization";
 import { isSafeHttpUrl } from "@/lib/artifacts";
 import { LanQrCode } from "@/components/lan-qr-code";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { downloadText } from "@/lib/download";
 import { computeLineDiff } from "@/lib/text-diff";
 import {
   GEMINI_TTS_MAX_API_KEYS,
@@ -343,7 +344,7 @@ export function InspectorPanel({
       return;
     }
     const sampleText =
-      "Halo, ini adalah pratinjau suara TTS di EduVis LiteRT Studio. Harga Rp 25.000 dengan akurasi 99,5%.";
+      "Halo, ini adalah pratinjau suara TTS di EduVis Chrome On-Device AI Studio. Harga Rp 25.000 dengan akurasi 99,5%.";
     const effectiveVoice = ttsPrefs.voiceId || ttsDefaultVoiceId || "gemma4:citra";
     setTtsTestStatus(null);
 
@@ -1125,13 +1126,7 @@ export function InspectorPanel({
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
-    const blob = new Blob([effectiveArtifactContent], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${safeName || "artifact"}.${ext}`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(effectiveArtifactContent, `${safeName || "artifact"}.${ext}`);
   };
 
   const handleSaveArtifactSnapshot = () => {
@@ -1159,13 +1154,7 @@ export function InspectorPanel({
         : currentArtifact.kind === "svg"
           ? `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>${currentArtifact.title}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;}</style></head><body>${effectiveArtifactContent}</body></html>`
           : `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>${currentArtifact.title}</title><style>body{max-width:860px;margin:40px auto;padding:0 20px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;line-height:1.6;color:#111827;}pre{background:#0f172a;color:#e2e8f0;padding:16px;border-radius:12px;overflow:auto;}</style></head><body><h1>${currentArtifact.title}</h1><pre>${effectiveArtifactContent.replace(/</g, "&lt;")}</pre></body></html>`;
-    const blob = new Blob([bodyHtml], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${safeName}.html`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(bodyHtml, `${safeName}.html`, "text/html;charset=utf-8");
   };
 
   const handleOpenUIAction = useCallback(

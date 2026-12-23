@@ -62,9 +62,12 @@ async function startApplication() {
 
     createMainWindow(serverPort);
     createRuntimeMenu();
-    void offerFirstRunSetup()
-      .catch((error) => showRuntimeError("Setup runtime awal gagal", error))
-      .finally(() => startLiteRTBackend({ quiet: true }));
+    try {
+      await offerFirstRunSetup();
+    } catch (error) {
+      showRuntimeError("Setup runtime awal gagal", error);
+    }
+    await startLiteRTBackend({ quiet: true });
   } catch (error) {
     showStartupError(error);
   }
@@ -104,7 +107,7 @@ function startNextServer(port) {
   nextServer = utilityProcess.fork(entryPoint, argumentsList, {
     cwd: serverDirectory,
     env: environment,
-    serviceName: "EduVis LiteRT Studio Next.js server",
+    serviceName: "EduVis Chrome On-Device AI Studio Next.js server",
     stdio: "pipe",
   });
 
@@ -120,7 +123,7 @@ function startNextServer(port) {
       const message = `The local Next.js server stopped unexpectedly (exit code ${code ?? "unknown"}).`;
       console.error(`[desktop] ${message}`);
       if (mainWindow && !mainWindow.isDestroyed()) {
-        dialog.showErrorBox("EduVis LiteRT Studio", message);
+        dialog.showErrorBox("EduVis Chrome On-Device AI Studio", message);
       }
       app.quit();
     }
@@ -193,7 +196,7 @@ function createMainWindow(port) {
   mainWindow.loadURL(origin).catch((error) => {
     console.error("[desktop] Failed to load the local app.", error);
     if (mainWindow && !mainWindow.isDestroyed()) {
-      dialog.showErrorBox("EduVis LiteRT Studio", "The local app page could not be loaded.");
+      dialog.showErrorBox("EduVis Chrome On-Device AI Studio", "The local app page could not be loaded.");
     }
   });
 }
@@ -567,7 +570,7 @@ function showStartupError(error) {
     app.exit(1);
   } else {
     dialog.showErrorBox(
-      "EduVis LiteRT Studio could not start",
+      "EduVis Chrome On-Device AI Studio could not start",
       `${message}\n\nCheck that the application files are installed correctly.`,
     );
     app.quit();
@@ -580,13 +583,25 @@ app.on("before-quit", (event) => {
     if (backendShutdownPending) return;
     backendShutdownPending = true;
     isQuitting = true;
-    nextServer?.kill();
+    if (nextServer && !nextServer.killed) {
+      try {
+        nextServer.kill();
+      } catch {
+        // ignore kill errors during shutdown
+      }
+    }
     void stopLiteRTBackend().then(() => app.quit());
     return;
   }
 
   isQuitting = true;
-  nextServer?.kill();
+  if (nextServer && !nextServer.killed) {
+    try {
+      nextServer.kill();
+    } catch {
+      // ignore kill errors during shutdown
+    }
+  }
 });
 
 app.on("window-all-closed", () => {

@@ -14,7 +14,7 @@ export function getSecureLanHint(): string | null {
   if (window.isSecureContext) return null;
   const host = window.location.hostname;
   if (window.location.protocol === "http:" && host !== "localhost" && host !== "127.0.0.1") {
-    return `Buka lewat HTTPS LAN (https://${host}:3443) agar browser mengizinkan akses kamera, mikrofon, dan berbagi layar.`;
+    return `Buka lewat HTTPS LAN (https://${host}:3444) agar browser mengizinkan akses kamera, mikrofon, dan berbagi layar.`;
   }
   return null;
 }

@@ -624,7 +624,7 @@ export function buildStandaloneHtmlExport(
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>${escapeHtml(title)} — EduVis LiteRT Studio</title>
+<title>${escapeHtml(title)} — EduVis Chrome On-Device AI Studio</title>
 <style>
   :root { color-scheme: light dark; }
   body {
@@ -713,7 +713,7 @@ ${options.katexCss ? `<style>${options.katexCss}</style>` : ""}
     <header>
       <div>
         <h1>${escapeHtml(title)}</h1>
-        <div class="sub">Diekspor dari EduVis LiteRT Studio (100% Lokal) · ${new Date().toLocaleString("id-ID")}</div>
+        <div class="sub">Diekspor dari EduVis Chrome On-Device AI Studio (100% Lokal) · ${new Date().toLocaleString("id-ID")}</div>
       </div>
       <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
     </header>

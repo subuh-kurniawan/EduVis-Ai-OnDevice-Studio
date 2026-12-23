@@ -53,8 +53,8 @@ function isLocalPortOpen(port: number): Promise<boolean> {
 }
 
 export async function GET() {
-  const httpPort = Number(process.env.PORT || 47831);
-  const httpsPort = Number(process.env.LITERT_LAN_HTTPS_PORT || 3443);
+  const httpPort = Number(process.env.PORT || 47832);
+  const httpsPort = Number(process.env.LITERT_LAN_HTTPS_PORT || 3444);
   const addresses = getLanAddresses(httpPort, httpsPort);
   const httpsActive = await isLocalPortOpen(httpsPort);
   const hostname = os.hostname();

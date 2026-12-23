@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "EduVis LiteRT Studio",
-    short_name: "LiteRT Studio",
+    name: "EduVis Chrome On-Device AI Studio",
+    short_name: "EduVis Chrome AI",
     description:
       "Workspace AI 100% lokal berbasis LiteRT-LM dengan Generative UI, Agent Tools, RAG Dokumen, Podcast 2-Host, dan Mode Live.",
     start_url: "/",

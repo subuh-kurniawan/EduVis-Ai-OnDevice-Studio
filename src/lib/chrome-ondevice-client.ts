@@ -1,7 +1,11 @@
+import { parseTextualToolCall } from "./agent-runtime";
 import { buildModelMessages, type IncomingMessage } from "./model-messages";
+import { validateOpenUISource } from "./openui-validator";
 import { PERSONA_PRESETS } from "./personas";
 import { allocateSystemPromptBudget, buildCompactOpenUISystemPrompt } from "./prompt-budget";
 import type { AttachmentItem, ChatMode, LiteRTStatus, StreamEvent } from "./types";
+
+type RagHitItem = NonNullable<Extract<StreamEvent, { type: "meta" }>["ragHits"]>[number];
 
 interface ChromeAILanguageModelSession {
   prompt(input: unknown, options?: { signal?: AbortSignal }): Promise<string>;
@@ -258,6 +262,10 @@ function composeChromeSystemPrompt(options: {
   customSystemPrompt: string;
   hasActiveImages: boolean;
   userPrompt: string;
+  ragContext?: string;
+  memoryContext?: string;
+  useLocalTools?: boolean;
+  allowWorkspaceTools?: boolean;
 }): string {
   const baseCustom = options.customSystemPrompt.trim() || PERSONA_PRESETS[0]!.systemPrompt;
   const viz = detectStrictVisualizationDirective(options.userPrompt);
@@ -270,10 +278,22 @@ function composeChromeSystemPrompt(options: {
 
   let coreSpec = "";
   if (effectivePromptMode === "genui" && !options.hasActiveImages) {
-    coreSpec = buildCompactOpenUISystemPrompt(false);
+    coreSpec = buildCompactOpenUISystemPrompt(Boolean(options.allowWorkspaceTools));
   } else if (options.hasActiveImages) {
     coreSpec =
       "Anda menerima input gambar langsung melalui kemampuan multimodal Chrome On-Device AI. Deskripsikan, baca teks (OCR), atau analisis konten visual pada gambar secara akurat menggunakan Markdown yang rapi.";
+  } else if (effectivePromptMode === "agent") {
+    const toolList = options.allowWorkspaceTools
+      ? "calculate, run_local_js, search_knowledge, list_knowledge_documents, read_document_chunks, analyze_dataset, inspect_workspace, search_workspace, validate_code_block, save_memory, recall_memory, get_local_datetime"
+      : "calculate, run_local_js, search_knowledge, list_knowledge_documents, read_document_chunks, analyze_dataset, validate_code_block, save_memory, recall_memory, get_local_datetime";
+    coreSpec = options.useLocalTools
+      ? `Anda berada dalam Mode Agent Lokal. Alat yang tersedia: ${toolList}.
+Jika perlu memanggil alat lokal untuk menghitung (contoh calculate: {"expression": "10000000 * pow(1 + 0.085, 20)"}), mencari dokumen (search_knowledge: {"query": "..."}), menjalankan JS (run_local_js: {"code": "..."}), atau mengecek waktu (get_local_datetime: {}), keluarkan TEPAT satu blok JSON di dalam tag:
+<tool_call>
+{"name": "calculate", "arguments": {"expression": "10000000 * pow(1 + 0.085, 20)"}}
+</tool_call>
+Tunggu hasil tool sebelum menyimpulkan. Jika tidak perlu tool lagi, jawab langsung dengan Markdown yang bersih dan terstruktur.`
+      : "Anda berada dalam Mode Agent Lokal. Berikan analisis terstruktur dan faktual.";
   } else {
     coreSpec =
       "Gunakan Markdown yang rapi (heading, daftar, tabel, rumus LaTeX `$...$`/`$$...$$`). Untuk visualisasi otomatis di layar pengguna, Anda dapat langsung menulis blok ```mermaid (WAJIB kutip label yang punya spasi/tanda kurung, mis. `subgraph fe[\"Frontend (Klien)\"]`; pakai `([\"Mulai\"])` untuk awal/akhir, `(\"Tahap\")` untuk kartu langkah membulat, `{\"Cek?\"}` HANYA untuk percabangan Ya/Tidak, `[(\"Data\")]` untuk database, `flowchart LR` untuk alur paralel/pipeline atau kelompokkan fase memakai `subgraph` + `classDef` berwarna lembut agar dinamis dan tidak kaku), ```html (halaman interaktif lengkap), ```svg, ```chartjs (JSON konfigurasi Chart.js), atau ```javascript / ```ts / ```python.";
@@ -304,11 +324,111 @@ function composeChromeSystemPrompt(options: {
   return allocateSystemPromptBudget({
     coreSpec,
     persona: baseCustom,
-    memory: "",
-    rag: "",
+    memory: options.memoryContext ?? "",
+    rag: options.ragContext ?? "",
     tailRules: tailParts.join("\n\n"),
-    maxChars: 5_200,
+    maxChars: effectivePromptMode === "genui" ? 6_200 : 5_400,
   });
+}
+
+function runCouncilDeterministicPreAudit(draftText: string): string {
+  const issues: string[] = [];
+  const openUiMatches = Array.from(
+    draftText.matchAll(/```(?:openui-lang|openui)\s*\n?([\s\S]*?)```/gi),
+  );
+  for (const m of openUiMatches) {
+    const res = validateOpenUISource(m[1] ?? "");
+    if (!res.valid && res.errors.length > 0) {
+      issues.push(`Blok OpenUI gagal validasi: ${res.errors.join("; ")}`);
+    }
+  }
+  const chartMatches = Array.from(
+    draftText.matchAll(/```(?:chartjs|chart\.js|chart)\s*\n?([\s\S]*?)```/gi),
+  );
+  for (const m of chartMatches) {
+    try {
+      const parsed = JSON.parse((m[1] ?? "").trim()) as { type?: unknown; data?: unknown };
+      if (!parsed || typeof parsed !== "object" || !parsed.data) {
+        issues.push("Blok Chart.js tidak memiliki properti data yang valid.");
+      }
+    } catch {
+      issues.push("Blok Chart.js bukan JSON valid.");
+    }
+  }
+  const mermaidMatches = Array.from(draftText.matchAll(/```mermaid\s*\n?([\s\S]*?)```/gi));
+  for (const m of mermaidMatches) {
+    const code = (m[1] ?? "").trim();
+    if (!/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|mindmap)\b/m.test(code)) {
+      issues.push("Blok Mermaid tidak diawali header diagram yang valid.");
+    }
+  }
+  return issues.length > 0 ? issues.join("\n- ") : "";
+}
+
+function splitThoughtAndText(raw: string): { reasoning: string; text: string } {
+  const reasoningParts: string[] = [];
+  const cleaned = raw.replace(/<(thought|think)>([\s\S]*?)<\/\1>/gi, (_, _tag, inner: string) => {
+    const trimmed = inner.trim();
+    if (trimmed) reasoningParts.push(trimmed);
+    return "";
+  });
+  return {
+    reasoning: reasoningParts.join("\n\n"),
+    text: cleaned.trim(),
+  };
+}
+
+async function runChromePromptSession(options: {
+  promptApi: ChromeAILanguageModelStatic;
+  expectedInputs: Array<{ type: string }>;
+  initialPrompts: Array<{ role: string; content: unknown }>;
+  promptInput: unknown;
+  temperature: number;
+  signal?: AbortSignal;
+  onTextDelta?: (delta: string) => void;
+  onFirstToken?: () => void;
+}): Promise<string> {
+  const lmSession = await options.promptApi.create({
+    expectedInputs: options.expectedInputs,
+    initialPrompts: options.initialPrompts,
+    temperature: options.temperature,
+    topK: 3,
+    signal: options.signal,
+  });
+  let fullText = "";
+  try {
+    if (typeof lmSession.promptStreaming === "function") {
+      let emitted = false;
+      for await (const chunk of lmSession.promptStreaming(options.promptInput, { signal: options.signal })) {
+        if (options.signal?.aborted) break;
+        if (!emitted) {
+          emitted = true;
+          options.onFirstToken?.();
+        }
+        const piece = String(chunk ?? "");
+        const delta =
+          piece.length >= fullText.length && piece.startsWith(fullText)
+            ? piece.slice(fullText.length)
+            : piece;
+        if (delta) {
+          fullText += delta;
+          options.onTextDelta?.(delta);
+        }
+      }
+    } else {
+      const out = await lmSession.prompt(options.promptInput, { signal: options.signal });
+      options.onFirstToken?.();
+      fullText = String(out ?? "");
+      if (fullText) options.onTextDelta?.(fullText);
+    }
+  } finally {
+    try {
+      lmSession.destroy?.();
+    } catch {
+      // ignore
+    }
+  }
+  return fullText;
 }
 
 function extractTextFromContent(content: unknown): string {
@@ -344,6 +464,12 @@ export function streamChromeOnDeviceChat(bodyText: string, signal?: AbortSignal)
     mode?: ChatMode;
     systemPrompt?: string;
     temperature?: number;
+    threadId?: string | null;
+    useLocalRag?: boolean;
+    ragTopK?: number;
+    ragScope?: "thread" | "all";
+    useLocalTools?: boolean;
+    useLocalMemory?: boolean;
   } = {};
   try {
     payload = JSON.parse(bodyText || "{}");
@@ -359,6 +485,8 @@ export function streamChromeOnDeviceChat(bodyText: string, signal?: AbortSignal)
   const { modelMessages, hasActiveImages } = buildModelMessages(incomingMessages);
   const lastModelMsg = modelMessages[modelMessages.length - 1];
   const lastPlainText = lastModelMsg ? extractPlainTextFromModelMessage(lastModelMsg.content) : "";
+  const useLocalTools = payload.useLocalTools !== false;
+  const temperature = typeof payload.temperature === "number" ? payload.temperature : 0.4;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -373,12 +501,52 @@ export function streamChromeOnDeviceChat(bodyText: string, signal?: AbortSignal)
       let session: { destroy?: () => void } | null = null;
 
       try {
+        // Fetch RAG & local memory context from server SQLite DB
+        let ragContext = "";
+        let memoryContext = "";
+        let ragHits: RagHitItem[] = [];
+        let allowWorkspaceTools = false;
+        let scopedThreadId: string | null = payload.threadId ?? null;
+
+        try {
+          const ctxRes = await fetch("/api/chat/context", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              threadId: payload.threadId ?? null,
+              messages: incomingMessages,
+              useLocalRag: payload.useLocalRag,
+              ragTopK: payload.ragTopK,
+              ragScope: payload.ragScope,
+              useLocalMemory: payload.useLocalMemory,
+            }),
+            signal,
+          });
+          if (ctxRes.ok) {
+            const ctx = (await ctxRes.json()) as {
+              allowWorkspaceTools?: boolean;
+              scopedThreadId?: string | null;
+              ragContext?: string;
+              memoryContext?: string;
+              ragHits?: RagHitItem[];
+            };
+            ragContext = ctx.ragContext || "";
+            memoryContext = ctx.memoryContext || "";
+            ragHits = Array.isArray(ctx.ragHits) ? ctx.ragHits : [];
+            allowWorkspaceTools = Boolean(ctx.allowWorkspaceTools);
+            if (ctx.scopedThreadId !== undefined) scopedThreadId = ctx.scopedThreadId;
+          }
+        } catch {
+          // Non-critical if offline/context unavailable
+        }
+
         emit({
           type: "meta",
           model,
           mode,
           startedAt,
           autoModelReason: "Chrome On-Device AI",
+          ragHits,
         });
 
         const w = window as WinWithAI;
@@ -436,6 +604,10 @@ export function streamChromeOnDeviceChat(bodyText: string, signal?: AbortSignal)
             customSystemPrompt: payload.systemPrompt || "",
             hasActiveImages,
             userPrompt: lastPlainText,
+            ragContext,
+            memoryContext,
+            useLocalTools,
+            allowWorkspaceTools,
           });
 
           const expectedInputs = hasActiveImages ? [{ type: "text" }, { type: "image" }] : [{ type: "text" }];
@@ -462,47 +634,238 @@ export function streamChromeOnDeviceChat(bodyText: string, signal?: AbortSignal)
             content: toChromePromptContent(m.content),
           }));
 
-          let lmSession: ChromeAILanguageModelSession;
-          try {
-            lmSession = await promptApi.create({
-              expectedInputs,
-              initialPrompts: [{ role: "system", content: systemInstruction }, ...priorPrompts],
-              temperature: typeof payload.temperature === "number" ? payload.temperature : 0.4,
-              topK: 3,
-              signal,
-            });
-          } catch (createErr) {
-            if (hasActiveImages) {
-              const reason = createErr instanceof Error ? createErr.message : String(createErr);
-              throw new Error(
-                `Gagal membuat sesi multimodal gambar di Chrome On-Device AI (${reason}). Pastikan flag PromptAPIMultimodalInput aktif.`,
-              );
-            }
-            throw createErr;
-          }
-          session = lmSession;
-
           const latestContent = lastModelMsg ? toChromePromptContent(lastModelMsg.content) : lastPlainText;
           const promptInput = Array.isArray(latestContent)
             ? [{ role: "user", content: latestContent }]
             : latestContent;
 
-          if (typeof lmSession.promptStreaming === "function") {
-            for await (const chunk of lmSession.promptStreaming(promptInput, { signal })) {
+          if (mode === "council" && !hasActiveImages) {
+            const plannerId = `council-planner-${Date.now()}`;
+            emit({
+              type: "tool-call",
+              id: plannerId,
+              name: "council_planner",
+              args: { tahap: "Perencanaan & Arsitektur" },
+            });
+            const pStart = performance.now();
+            const planText = await runChromePromptSession({
+              promptApi,
+              expectedInputs,
+              initialPrompts: [
+                {
+                  role: "system",
+                  content:
+                    "Anda adalah Agen Perencana & Arsitek. Buat rencana singkat 3-5 poin konkret untuk menjawab permintaan pengguna secara tuntas. Sebutkan apakah cocok memakai diagram ```mermaid, ```html interaktif, ```chartjs, atau tabel. Jawab sangat ringkas dalam bahasa Indonesia.",
+                },
+                ...priorPrompts,
+              ],
+              promptInput: lastPlainText,
+              temperature: 0.25,
+              signal,
+            });
+            if (planText.trim()) {
+              emit({ type: "reasoning", delta: `### Tahap 1 — Planner\n${planText.trim()}\n\n` });
+            }
+            emit({
+              type: "tool-result",
+              id: plannerId,
+              name: "council_planner",
+              result: { summary: planText.trim().slice(0, 600) },
+              durationMs: Math.round(performance.now() - pStart),
+            });
+
+            const builderId = `council-builder-${Date.now()}`;
+            emit({
+              type: "tool-call",
+              id: builderId,
+              name: "council_builder",
+              args: { tahap: "Penyusunan Draf Utama" },
+            });
+            const bStart = performance.now();
+            const builderPrompt = `${lastPlainText}\n\n[Rencana Agen Planner]\n${planText.trim()}`;
+            const rawDraft = await runChromePromptSession({
+              promptApi,
+              expectedInputs,
+              initialPrompts: [{ role: "system", content: systemInstruction }, ...priorPrompts],
+              promptInput: builderPrompt,
+              temperature,
+              signal,
+            });
+            const { reasoning: builderReasoning, text: draftClean } = splitThoughtAndText(rawDraft);
+            if (builderReasoning) {
+              emit({ type: "reasoning", delta: `### Tahap 2 — Builder\n${builderReasoning}\n\n` });
+            }
+            emit({
+              type: "tool-result",
+              id: builderId,
+              name: "council_builder",
+              result: { length: draftClean.length },
+              durationMs: Math.round(performance.now() - bStart),
+            });
+
+            const auditIssues = runCouncilDeterministicPreAudit(draftClean);
+            const reviewerId = `council-reviewer-${Date.now()}`;
+            emit({
+              type: "tool-call",
+              id: reviewerId,
+              name: "council_reviewer",
+              args: { tahap: auditIssues ? "Audit & Perbaikan Otomatis" : "Verifikasi Akhir" },
+            });
+            const rStart = performance.now();
+
+            if (auditIssues) {
+              emit({
+                type: "reasoning",
+                delta: `### Tahap 3 — Audit Deterministik\n- ${auditIssues}\n\n`,
+              });
+              const refinedRaw = await runChromePromptSession({
+                promptApi,
+                expectedInputs,
+                initialPrompts: [{ role: "system", content: systemInstruction }],
+                promptInput: `Perbaiki draf jawaban berikut agar lolos audit tanpa mengubah informasi inti.\n\n[Temuan Audit]\n- ${auditIssues}\n\n[Draf]\n${draftClean}`,
+                temperature: 0.2,
+                signal,
+                onFirstToken: () => {
+                  if (firstTokenPerf === null) firstTokenPerf = performance.now();
+                },
+                onTextDelta: (delta) => {
+                  emit({ type: "text", delta });
+                },
+              });
+              fullText = splitThoughtAndText(refinedRaw).text || draftClean;
+            } else {
+              firstTokenPerf = performance.now();
+              fullText = draftClean;
+              emit({ type: "text", delta: fullText });
+            }
+            emit({
+              type: "tool-result",
+              id: reviewerId,
+              name: "council_reviewer",
+              result: { auditPassed: !auditIssues },
+              durationMs: Math.round(performance.now() - rStart),
+            });
+          } else if (mode === "agent" && useLocalTools && !hasActiveImages) {
+            const agentPrompts: Array<{ role: string; content: unknown }> = [
+              { role: "system", content: systemInstruction },
+              ...priorPrompts,
+            ];
+            let currentInput: unknown = promptInput;
+
+            const allowedToolNames = [
+              "calculate",
+              "run_local_js",
+              "search_knowledge",
+              "list_knowledge_documents",
+              "read_document_chunks",
+              "analyze_dataset",
+              "validate_code_block",
+              "save_memory",
+              "recall_memory",
+              "get_local_datetime",
+              ...(allowWorkspaceTools ? ["inspect_workspace", "search_workspace"] : []),
+            ];
+            for (let step = 0; step < 3; step++) {
               if (signal?.aborted) break;
-              if (firstTokenPerf === null) firstTokenPerf = performance.now();
-              const piece = String(chunk ?? "");
-              const delta = piece.length >= fullText.length && piece.startsWith(fullText) ? piece.slice(fullText.length) : piece;
-              if (delta) {
-                fullText += delta;
-                emit({ type: "text", delta });
+              const isFinalStep = step === 2;
+              if (isFinalStep) {
+                const rawFinal = await runChromePromptSession({
+                  promptApi,
+                  expectedInputs,
+                  initialPrompts: agentPrompts,
+                  promptInput: currentInput,
+                  temperature,
+                  signal,
+                  onFirstToken: () => {
+                    if (firstTokenPerf === null) firstTokenPerf = performance.now();
+                  },
+                  onTextDelta: (delta) => {
+                    emit({ type: "text", delta });
+                  },
+                });
+                const parsedFinal = splitThoughtAndText(rawFinal);
+                if (parsedFinal.reasoning) emit({ type: "reasoning", delta: parsedFinal.reasoning });
+                fullText = parsedFinal.text;
+                break;
               }
+
+              const rawStep = await runChromePromptSession({
+                promptApi,
+                expectedInputs,
+                initialPrompts: agentPrompts,
+                promptInput: currentInput,
+                temperature,
+                signal,
+              });
+              const parsedStep = splitThoughtAndText(rawStep);
+              if (parsedStep.reasoning) {
+                emit({ type: "reasoning", delta: `${parsedStep.reasoning}\n\n` });
+              }
+
+              const toolCall = parseTextualToolCall(parsedStep.text || rawStep, allowedToolNames);
+              if (!toolCall) {
+                firstTokenPerf = performance.now();
+                fullText = parsedStep.text || rawStep;
+                emit({ type: "text", delta: fullText });
+                break;
+              }
+
+              const callId = `chrome-tool-${Date.now()}-${step}`;
+              emit({
+                type: "tool-call",
+                id: callId,
+                name: toolCall.name,
+                args: toolCall.args,
+              });
+              const tStart = performance.now();
+              let toolResult: unknown;
+              try {
+                const tRes = await fetch("/api/tools", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    name: toolCall.name,
+                    args: toolCall.args,
+                    threadId: scopedThreadId,
+                  }),
+                  signal,
+                });
+                const tJson = (await tRes.json()) as { result?: unknown; error?: { message?: string } };
+                toolResult = tRes.ok ? tJson.result : { error: tJson.error?.message || "Gagal menjalankan tool." };
+              } catch (toolErr) {
+                toolResult = { error: toolErr instanceof Error ? toolErr.message : "Gagal memanggil tool." };
+              }
+              emit({
+                type: "tool-result",
+                id: callId,
+                name: toolCall.name,
+                result: toolResult,
+                durationMs: Math.round(performance.now() - tStart),
+              });
+
+              agentPrompts.push({ role: "assistant", content: rawStep });
+              currentInput = `Hasil tool ${toolCall.name}:\n${JSON.stringify(toolResult)}\n\nGunakan hasil di atas untuk menjawab pertanyaan pengguna dengan akurat, atau panggil tool lain bila masih diperlukan.`;
             }
           } else {
-            const out = await lmSession.prompt(promptInput, { signal });
-            firstTokenPerf = performance.now();
-            fullText = String(out ?? "");
-            emit({ type: "text", delta: fullText });
+            const rawOut = await runChromePromptSession({
+              promptApi,
+              expectedInputs,
+              initialPrompts: [{ role: "system", content: systemInstruction }, ...priorPrompts],
+              promptInput,
+              temperature,
+              signal,
+              onFirstToken: () => {
+                if (firstTokenPerf === null) firstTokenPerf = performance.now();
+              },
+              onTextDelta: (delta) => {
+                emit({ type: "text", delta });
+              },
+            });
+            const parsed = splitThoughtAndText(rawOut);
+            if (parsed.reasoning) {
+              emit({ type: "reasoning", delta: parsed.reasoning });
+            }
+            fullText = parsed.text || rawOut;
           }
         }
 
@@ -555,12 +918,13 @@ export async function chromeOnDeviceFetch(input: RequestInfo | URL, init?: Reque
     }
     if (method === "POST") {
       const bodyStr = typeof init?.body === "string" ? init.body : "";
-      const promptApi = getPromptAPI();
       const cleanBody = bodyStr.replace(/\s*\(Host LAN\)/g, "");
+
+      const promptApi = getPromptAPI();
       if (promptApi) {
         return streamChromeOnDeviceChat(cleanBody, init?.signal ?? undefined);
       }
-      // Client device tanpa Chrome On-Device AI -> teruskan ke Host Chrome via LAN Relay
+      // Client device tanpa Chrome On-Device AI (termasuk App Natif WKWebView / HP LAN) -> teruskan ke Host Chrome via LAN Relay
       return fetch("/api/lan-relay?role=client", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -625,6 +989,7 @@ export function startChromeHostRelayWorker(): () => void {
   let stopped = false;
 
   const loop = async () => {
+    let idleMs = 1200;
     while (!stopped) {
       try {
         const status = await probeChromeOnDeviceStatus();
@@ -635,6 +1000,7 @@ export function startChromeHostRelayWorker(): () => void {
         if (res.ok) {
           const data = (await res.json()) as { job?: { id: string; bodyText: string } | null };
           if (data.job) {
+            idleMs = 1200; // reset idle backoff when work is available
             const job = data.job;
             const aiRes = streamChromeOnDeviceChat(job.bodyText);
             if (aiRes.body) {
@@ -661,10 +1027,13 @@ export function startChromeHostRelayWorker(): () => void {
             continue;
           }
         }
+        // No job available — gradually back off polling frequency
+        idleMs = Math.min(10000, idleMs + 400);
       } catch {
         // ignore transient polling errors
+        idleMs = Math.min(10000, idleMs + 400);
       }
-      await new Promise((r) => setTimeout(r, 1200));
+      await new Promise((r) => setTimeout(r, idleMs));
     }
   };
 

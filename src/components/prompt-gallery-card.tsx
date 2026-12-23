@@ -1,71 +1,8 @@
 "use client";
 import { translateUi } from "@/lib/localization";
-
 import type { ChatMode } from "@/lib/types";
-import { useState } from "react";
-
-interface PromptGalleryItem {
-  id: string;
-  title: string;
-  category: "roleplay" | "coding" | "bisnis" | "edukasi";
-  mode: ChatMode;
-  personaId?: string;
-  prompt: string;
-}
-
-const PROMPT_GALLERY: PromptGalleryItem[] = [
-  {
-    id: "rp-hrd",
-    title: "Simulasi Wawancara Kerja (HRD)",
-    category: "roleplay",
-    mode: "chat",
-    personaId: "roleplay",
-    prompt:
-      "Mulai roleplay wawancara kerja untuk posisi Senior Product Engineer. Kamu berperan sebagai pewawancara HRD/Tech Lead yang profesional namun kritis. Ajukan 1 pertanyaan per giliran, tunggu jawaban saya, lalu beri tanggapan realistis.",
-  },
-  {
-    id: "rp-nego",
-    title: "Latihan Negosiasi Klien",
-    category: "roleplay",
-    mode: "chat",
-    personaId: "roleplay",
-    prompt:
-      "Mulai roleplay negosiasi harga proyek software. Kamu berperan sebagai klien yang ingin diskon 30% dan deadline lebih cepat, sementara saya adalah konsultan yang mempertahankan kualitas dan nilai proyek. Mulai dialog pertama.",
-  },
-  {
-    id: "rp-english",
-    title: "English Conversation Partner",
-    category: "roleplay",
-    mode: "chat",
-    personaId: "roleplay",
-    prompt:
-      "Let's roleplay a friendly coffee shop conversation in English to practice my speaking fluency. Stay in character, keep replies concise (2-3 sentences), and at the very end add a brief '(Feedback: ...)' note in Indonesian if I make a grammar mistake.",
-  },
-  {
-    id: "code-review",
-    title: "Review Arsitektur & Keamanan Kode",
-    category: "coding",
-    mode: "agent",
-    prompt:
-      "Lakukan code review mendalam terhadap kode yang akan saya berikan: cari potensi bug, race condition, celah keamanan, dan berikan versi refactor yang lebih bersih serta mudah diuji.",
-  },
-  {
-    id: "biz-prd",
-    title: "Susun PRD & Roadmap 90 Hari",
-    category: "bisnis",
-    mode: "council",
-    prompt:
-      "Susun Product Requirements Document (PRD) ringkas lengkap dengan target pengguna, fitur MVP, metrik keberhasilan (KPI), mitigasi risiko, dan roadmap peluncuran 90 hari.",
-  },
-  {
-    id: "edu-flashcard",
-    title: "Materi + Kuis Interaktif (GenUI)",
-    category: "edukasi",
-    mode: "genui",
-    prompt:
-      "Jelaskan konsep inti dari topik yang saya berikan menggunakan analogi sederhana, lalu bangun antarmuka OpenUI interaktif berisi kartu ringkasan dan 4 soal kuis pilihan ganda.",
-  },
-];
+import type { PromptTemplate } from "@/lib/types";
+import { useEffect, useState } from "react";
 
 interface PromptGalleryCardProps {
   onUsePrompt: (prompt: string, mode: ChatMode, personaId?: string) => void;
@@ -73,9 +10,77 @@ interface PromptGalleryCardProps {
 
 /** Galeri prompt & starter roleplay siap pakai dengan pengisian mode + persona otomatis. */
 export function PromptGalleryCard({ onUsePrompt }: PromptGalleryCardProps) {
-  const [cat, setCat] = useState<"semua" | PromptGalleryItem["category"]>("semua");
+  const [cat, setCat] = useState<"semua" | "roleplay" | "coding" | "bisnis" | "edukasi">("semua");
+  const [items, setItems] = useState<PromptTemplate[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [shortcut, setShortcut] = useState("");
+  const [category, setCategory] = useState("Roleplay");
+  const [mode, setMode] = useState<ChatMode>("chat");
+  const [template, setTemplate] = useState("");
 
-  const items = PROMPT_GALLERY.filter((p) => cat === "semua" || p.category === cat);
+  const loadItems = async () => {
+    const res = await fetch("/api/prompts", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as { prompts: PromptTemplate[] };
+    setItems(data.prompts);
+  };
+
+  useEffect(() => {
+    void loadItems();
+  }, []);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle("");
+    setShortcut("");
+    setCategory("Roleplay");
+    setMode("chat");
+    setTemplate("");
+  };
+
+  const startEdit = (item: PromptTemplate) => {
+    setEditingId(item.id);
+    setTitle(item.title);
+    setShortcut(item.shortcut);
+    setCategory(item.category);
+    setMode(item.mode ?? "chat");
+    setTemplate(item.template);
+    setShowForm(true);
+  };
+
+  const saveItem = async () => {
+    if (!title.trim() || !shortcut.trim() || !template.trim()) return;
+    const payload = {
+      title: title.trim(),
+      shortcut: shortcut.trim(),
+      category,
+      mode,
+      personaId: category.toLowerCase() === "roleplay" ? "roleplay" : undefined,
+      template: template.trim(),
+    };
+    const res = await fetch(editingId ? `/api/prompts/${editingId}` : "/api/prompts", {
+      method: editingId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      await loadItems();
+      resetForm();
+      setShowForm(false);
+    }
+  };
+
+  const deleteItem = async (id: string) => {
+    const res = await fetch(`/api/prompts/${id}`, { method: "DELETE" });
+    if (res.ok) await loadItems();
+  };
+
+  const filteredItems = items.filter((p) => {
+    if (cat === "semua") return true;
+    return p.category.toLowerCase() === cat;
+  });
 
   return (
     <div className="ws-panel-card">
@@ -100,19 +105,78 @@ export function PromptGalleryCard({ onUsePrompt }: PromptGalleryCardProps) {
           </button>
         ))}
       </div>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "8px" }}>
+        <button
+          type="button"
+          className="ws-btn-ghost-xs"
+          onClick={() => {
+            if (showForm) {
+              resetForm();
+              setShowForm(false);
+            } else {
+              resetForm();
+              setShowForm(true);
+            }
+          }}
+        >
+          {translateUi(showForm ? "Tutup" : "Tambah Prompt")}
+        </button>
+      </div>
+      {showForm && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "7px", padding: "10px", marginBottom: "8px", borderRadius: "var(--radius-sm)", background: "var(--bg-surface-2)", border: "1px solid var(--border-subtle)" }}>
+          <input className="ws-input-sm" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={translateUi("Judul prompt")} />
+          <input className="ws-input-sm" value={shortcut} onChange={(e) => setShortcut(e.target.value)} placeholder="/shortcut" />
+          <div style={{ display: "flex", gap: "6px" }}>
+            <select className="ws-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="Roleplay">Roleplay</option>
+              <option value="Coding">Coding</option>
+              <option value="Bisnis">Bisnis</option>
+              <option value="Edukasi">Edukasi</option>
+            </select>
+            <select className="ws-select" value={mode} onChange={(e) => setMode(e.target.value as ChatMode)}>
+              <option value="chat">Chat</option>
+              <option value="agent">Agent</option>
+              <option value="council">Tim Agen</option>
+              <option value="genui">GenUI</option>
+            </select>
+          </div>
+          {category.toLowerCase() === "roleplay" && (
+            <div style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+              {translateUi("Persona tetap:")} <code>Roleplay &amp; Simulasi Karakter</code>
+            </div>
+          )}
+          <textarea className="ws-textarea-sm" value={template} onChange={(e) => setTemplate(e.target.value)} placeholder={translateUi("Isi prompt...")} />
+          <button type="button" className="ws-btn-primary" disabled={!title.trim() || !shortcut.trim() || !template.trim()} onClick={() => void saveItem()}>
+            {translateUi(editingId ? "Simpan Perubahan" : "Simpan Prompt")}
+          </button>
+        </div>
+      )}
       <div className="ws-mcp-list">
-        {items.map((item) => (
+        {filteredItems.map((item) => (
           <div key={item.id} className="ws-mcp-item">
             <div className="ws-mcp-item__head">
               <span className="ws-mcp-item__name">{translateUi(item.title)}</span>
-              <button
-                type="button"
-                className="ws-btn ws-btn--sm ws-btn--primary"
-                onClick={() => onUsePrompt(translateUi(item.prompt), item.mode, item.personaId)}
-              >
-                {translateUi("Pakai")}</button>
+              <div style={{ display: "flex", gap: "4px" }}>
+                <button
+                  type="button"
+                  className="ws-btn ws-btn--sm ws-btn--primary"
+                  onClick={() => onUsePrompt(
+                    translateUi(item.template),
+                    item.mode ?? "chat",
+                    item.category.toLowerCase() === "roleplay" ? "roleplay" : item.personaId,
+                  )}
+                >
+                  {translateUi("Pakai")}
+                </button>
+                <button type="button" className="ws-btn-ghost-xs" onClick={() => startEdit(item)}>
+                  {translateUi("Edit")}
+                </button>
+                <button type="button" className="ws-btn-ghost-xs" onClick={() => void deleteItem(item.id)}>
+                  {translateUi("Hapus")}
+                </button>
+              </div>
             </div>
-            <div className="ws-mcp-item__url">{translateUi(item.prompt)}</div>
+            <div className="ws-mcp-item__url">{translateUi(item.template)}</div>
           </div>
         ))}
       </div>

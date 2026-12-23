@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Compiles `macos/LiteRTStudio.swift` into the native EduVis LiteRT Studio app
-bundle (`LiteRT Studio.app`) with a generated macOS .icns icon, full Info.plist
+Compiles `macos/LiteRTStudio.swift` into the native EduVis Chrome On-Device AI Studio app
+bundle (`EduVis On-Device.app`) with a generated macOS .icns icon, full Info.plist
 permissions (Camera, Microphone, Speech, Local Network), and ad-hoc codesign.
 """
 import os
@@ -16,7 +16,7 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 SWIFT_SOURCE = PROJECT_DIR / "macos" / "LiteRTStudio.swift"
-APP_NAME = "EduVis On-Device"
+APP_NAME = "EduVis Chrome On-Device AI Studio"
 APP_BUNDLE = Path(
     os.environ.get(
         "LITERT_MACOS_APP_BUNDLE",
@@ -181,8 +181,8 @@ def build_app():
             "NSAllowsLocalNetworking": True,
             "NSAllowsArbitraryLoadsInWebContent": True,
         },
-        "LiteRTWebPort": 47831,
-        "LiteRTHttpsPort": 3443,
+        "LiteRTWebPort": 47832,
+        "LiteRTHttpsPort": 3444,
     }
     if PORTABLE_APP:
         info_plist["LiteRTPortableBundle"] = True
@@ -199,7 +199,7 @@ def build_app():
     if codesign and os.environ.get("LITERT_SKIP_ADHOC_SIGN") != "1":
         run_checked(
             [codesign, "--force", "--deep", "--sign", "-", str(APP_BUNDLE)],
-            "Ad-hoc codesign LiteRT Studio.app",
+            "Ad-hoc codesign EduVis On-Device.app",
         )
 
     os.utime(APP_BUNDLE, None)

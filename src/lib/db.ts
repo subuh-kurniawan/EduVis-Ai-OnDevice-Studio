@@ -13,13 +13,21 @@ import {
   type RagHit,
 } from "./rag";
 import type {
+  AgentChainExecution,
+  AgentChainIteration,
+  AgentChainStep,
   AttachmentItem,
   BookmarkItem,
   ChatMode,
+  ChromeModelStatus,
+  ChromeOnDeviceModel,
   KnowledgeDocument,
   MemoryCategory,
   MemoryItem,
   MessageMetrics,
+  MeshJob,
+  MeshNode,
+  MeshNodeStatus,
   MiniAppItem,
   PromptTemplate,
   StoredMessage,
@@ -29,6 +37,10 @@ import type {
   ThreadSettings,
   ThreadSummary,
   ToolCallRecord,
+  VectorChunk,
+  VectorDocument,
+  VectorSearchOptions,
+  VectorSearchResult,
 } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -132,6 +144,7 @@ function getDb(): DatabaseSync {
       shortcut TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'Umum',
       mode TEXT,
+      persona_id TEXT,
       template TEXT NOT NULL,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
@@ -235,6 +248,125 @@ function getDb(): DatabaseSync {
       output TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL
     );
+
+    /*─────────────────────────────────────────────────────────────────
+      Chrome Built-in AI Model Manager (Fitur 1)
+    ─────────────────────────────────────────────────────────────────*/
+    CREATE TABLE IF NOT EXISTS chrome_models (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      version TEXT,
+      size_bytes INTEGER,
+      status TEXT NOT NULL DEFAULT 'not-installed',
+      progress INTEGER DEFAULT 0,
+      capabilities TEXT NOT NULL DEFAULT '[]',
+      min_chrome_version INTEGER,
+      enabled_flags TEXT NOT NULL DEFAULT '[]',
+      last_checked_at INTEGER NOT NULL,
+      error_message TEXT,
+      auto_download INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    /*─────────────────────────────────────────────────────────────────
+      Offline Vector RAG (Fitur 2)
+    ─────────────────────────────────────────────────────────────────*/
+    CREATE TABLE IF NOT EXISTS vector_documents (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL DEFAULT '',
+      thread_id TEXT,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      chunk_count INTEGER NOT NULL DEFAULT 0,
+      char_count INTEGER NOT NULL DEFAULT 0,
+      embedding_model TEXT NOT NULL DEFAULT 'chrome-embedding',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (thread_id) REFERENCES threads(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_vector_docs_owner ON vector_documents(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_vector_docs_thread ON vector_documents(thread_id);
+
+    CREATE TABLE IF NOT EXISTS vector_chunks (
+      id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL,
+      chunk_index INTEGER NOT NULL,
+      text TEXT NOT NULL,
+      embedding_json TEXT NOT NULL DEFAULT '[]',
+      token_count INTEGER,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (document_id) REFERENCES vector_documents(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_vector_chunks_doc ON vector_chunks(document_id);
+
+    /*─────────────────────────────────────────────────────────────────
+      Autonomous Agent Chain (Fitur 3)
+    ─────────────────────────────────────────────────────────────────*/
+    CREATE TABLE IF NOT EXISTS agent_chain_executions (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL DEFAULT '',
+      thread_id TEXT,
+      topic TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      current_step TEXT NOT NULL DEFAULT 'planner',
+      steps_completed TEXT NOT NULL DEFAULT '[]',
+      max_iterations INTEGER NOT NULL DEFAULT 3,
+      current_iteration INTEGER NOT NULL DEFAULT 0,
+      input_prompt TEXT NOT NULL,
+      plan_output TEXT,
+      draft_output TEXT,
+      review_output TEXT,
+      final_output TEXT,
+      errors TEXT NOT NULL DEFAULT '[]',
+      started_at INTEGER NOT NULL,
+      completed_at INTEGER,
+      iterations TEXT NOT NULL DEFAULT '[]',
+      FOREIGN KEY (thread_id) REFERENCES threads(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_agent_exec_owner ON agent_chain_executions(owner_id);
+
+    /*─────────────────────────────────────────────────────────────────
+      LAN Peer-to-Peer AI Mesh (Fitur 5)
+    ─────────────────────────────────────────────────────────────────*/
+    CREATE TABLE IF NOT EXISTS mesh_nodes (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      device_id TEXT NOT NULL,
+      ip_address TEXT NOT NULL,
+      port INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'offline',
+      capabilities TEXT NOT NULL DEFAULT '[]',
+      models TEXT NOT NULL DEFAULT '[]',
+      last_seen INTEGER NOT NULL,
+      latency_ms INTEGER,
+      is_host INTEGER NOT NULL DEFAULT 0,
+      max_concurrent_jobs INTEGER NOT NULL DEFAULT 3,
+      current_jobs INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_mesh_nodes_status ON mesh_nodes(status);
+
+    CREATE TABLE IF NOT EXISTS mesh_jobs (
+      id TEXT PRIMARY KEY,
+      requester_id TEXT NOT NULL,
+      assignee_id TEXT,
+      type TEXT NOT NULL,
+      payload TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'pending',
+      result TEXT,
+      error TEXT,
+      created_at INTEGER NOT NULL,
+      started_at INTEGER,
+      completed_at INTEGER,
+      timeout_ms INTEGER NOT NULL DEFAULT 30000
+    );
+    CREATE INDEX IF NOT EXISTS idx_mesh_jobs_requester ON mesh_jobs(requester_id);
+    CREATE INDEX IF NOT EXISTS idx_mesh_jobs_assignee ON mesh_jobs(assignee_id);
+    CREATE INDEX IF NOT EXISTS idx_mesh_jobs_status ON mesh_jobs(status);
   `);
 
   // Migration-safe: ensure threads.folder and owner_id columns exist on older SQLite databases
@@ -252,6 +384,10 @@ function getDb(): DatabaseSync {
   ensureOwnerColumn("documents");
   ensureOwnerColumn("memories");
   ensureOwnerColumn("prompt_templates");
+  const promptTemplateCols = db.prepare("PRAGMA table_info(prompt_templates)").all() as unknown as Array<{ name: string }>;
+  if (!promptTemplateCols.some((c) => c.name === "persona_id")) {
+    db.exec("ALTER TABLE prompt_templates ADD COLUMN persona_id TEXT");
+  }
   const sessionCols = db.prepare("PRAGMA table_info(thread_sessions)").all() as unknown as Array<{ name: string }>;
   if (!sessionCols.some((c) => c.name === "custom_label")) {
     db.exec("ALTER TABLE thread_sessions ADD COLUMN custom_label TEXT NOT NULL DEFAULT ''");
@@ -308,6 +444,25 @@ function getDb(): DatabaseSync {
       const s = seeds[i]!;
       insertSeed.run(crypto.randomUUID(), s.title, s.shortcut, s.category, s.mode, s.template, now + i, now + i);
     }
+  }
+
+  const gallerySeeds: Array<{ id: string; title: string; shortcut: string; category: string; mode: ChatMode; personaId?: string; template: string }> = [
+    { id: "gallery-rp-hrd", title: "Simulasi Wawancara Kerja (HRD)", shortcut: "/wawancara", category: "Roleplay", mode: "chat", personaId: "roleplay", template: "Mulai roleplay wawancara kerja untuk posisi Senior Product Engineer. Kamu berperan sebagai pewawancara HRD/Tech Lead yang profesional namun kritis. Ajukan 1 pertanyaan per giliran, tunggu jawaban saya, lalu beri tanggapan realistis." },
+    { id: "gallery-rp-nego", title: "Latihan Negosiasi Klien", shortcut: "/negosiasi", category: "Roleplay", mode: "chat", personaId: "roleplay", template: "Mulai roleplay negosiasi harga proyek software. Kamu berperan sebagai klien yang ingin diskon 30% dan deadline lebih cepat, sementara saya adalah konsultan yang mempertahankan kualitas dan nilai proyek. Mulai dialog pertama." },
+    { id: "gallery-rp-english", title: "English Conversation Partner", shortcut: "/english-partner", category: "Roleplay", mode: "chat", personaId: "roleplay", template: "Let's roleplay a friendly coffee shop conversation in English to practice my speaking fluency. Stay in character, keep replies concise (2-3 sentences), and at the very end add a brief '(Feedback: ...)' note in Indonesian if I make a grammar mistake." },
+    { id: "gallery-code-review", title: "Review Arsitektur & Keamanan Kode", shortcut: "/code-review", category: "Coding", mode: "agent", template: "Lakukan code review mendalam terhadap kode yang akan saya berikan: cari potensi bug, race condition, celah keamanan, dan berikan versi refactor yang lebih bersih serta mudah diuji." },
+    { id: "gallery-biz-prd", title: "Susun PRD & Roadmap 90 Hari", shortcut: "/prd", category: "Bisnis", mode: "council", template: "Susun Product Requirements Document (PRD) ringkas lengkap dengan target pengguna, fitur MVP, metrik keberhasilan (KPI), mitigasi risiko, dan roadmap peluncuran 90 hari." },
+    { id: "gallery-edu-genui", title: "Materi + Kuis Interaktif (GenUI)", shortcut: "/kuis-genui", category: "Edukasi", mode: "genui", template: "Jelaskan konsep inti dari topik yang saya berikan menggunakan analogi sederhana, lalu bangun antarmuka OpenUI interaktif berisi kartu ringkasan dan 4 soal kuis pilihan ganda." },
+  ];
+  const insertGallery = db.prepare(`
+    INSERT OR IGNORE INTO prompt_templates
+      (id, owner_id, title, shortcut, category, mode, persona_id, template, created_at, updated_at)
+    VALUES (?, '', ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const seedNow = Date.now();
+  for (let i = 0; i < gallerySeeds.length; i++) {
+    const s = gallerySeeds[i]!;
+    insertGallery.run(s.id, s.title, s.shortcut, s.category, s.mode, s.personaId ?? null, s.template, seedNow + i, seedNow + i);
   }
 
   globalThis.__litertOpenUIDb = db;
@@ -1311,6 +1466,7 @@ interface PromptTemplateRow {
   shortcut: string;
   category: string;
   mode: string | null;
+  persona_id: string | null;
   template: string;
   created_at: number;
   updated_at: number;
@@ -1323,6 +1479,7 @@ function mapPromptTemplate(row: PromptTemplateRow): PromptTemplate {
     shortcut: row.shortcut,
     category: row.category,
     mode: row.mode ? normalizeMode(row.mode) : undefined,
+    personaId: row.persona_id || undefined,
     template: row.template,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
@@ -1347,6 +1504,7 @@ export function createPromptTemplate(input: {
   shortcut: string;
   category?: string;
   mode?: ChatMode;
+  personaId?: string;
   template: string;
 }): PromptTemplate {
   const db = getDb();
@@ -1357,11 +1515,15 @@ export function createPromptTemplate(input: {
     : `/${input.shortcut.trim().toLowerCase().replace(/\s+/g, "-")}`;
   const category = (input.category ?? "Umum").trim() || "Umum";
   const mode = input.mode ?? null;
+  const personaId =
+    category.toLowerCase() === "roleplay"
+      ? "roleplay"
+      : input.personaId?.trim() || null;
 
   db.prepare(`
-    INSERT INTO prompt_templates (id, owner_id, title, shortcut, category, mode, template, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(id, input.ownerId ?? "", input.title.trim(), cleanShortcut, category, mode, input.template.trim(), now, now);
+    INSERT INTO prompt_templates (id, owner_id, title, shortcut, category, mode, persona_id, template, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, input.ownerId ?? "", input.title.trim(), cleanShortcut, category, mode, personaId, input.template.trim(), now, now);
 
   return {
     id,
@@ -1369,6 +1531,74 @@ export function createPromptTemplate(input: {
     shortcut: cleanShortcut,
     category,
     mode: mode ?? undefined,
+    personaId: personaId ?? undefined,
+    template: input.template.trim(),
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function updatePromptTemplate(
+  id: string,
+  input: {
+    ownerId?: string;
+    title: string;
+    shortcut: string;
+    category?: string;
+    mode?: ChatMode;
+    personaId?: string;
+    template: string;
+  },
+): PromptTemplate | null {
+  const db = getDb();
+  const now = Date.now();
+  const cleanShortcut = input.shortcut.trim().startsWith("/")
+    ? input.shortcut.trim().toLowerCase().replace(/\s+/g, "-")
+    : `/${input.shortcut.trim().toLowerCase().replace(/\s+/g, "-")}`;
+  const category = (input.category ?? "Umum").trim() || "Umum";
+  const mode = input.mode ?? null;
+  const personaId =
+    category.toLowerCase() === "roleplay"
+      ? "roleplay"
+      : input.personaId?.trim() || null;
+  const res = input.ownerId
+    ? db.prepare(`
+        UPDATE prompt_templates
+        SET title = ?, shortcut = ?, category = ?, mode = ?, persona_id = ?, template = ?, updated_at = ?
+        WHERE id = ? AND owner_id = ?
+      `).run(
+        input.title.trim(),
+        cleanShortcut,
+        category,
+        mode,
+        personaId,
+        input.template.trim(),
+        now,
+        id,
+        input.ownerId,
+      )
+    : db.prepare(`
+        UPDATE prompt_templates
+        SET title = ?, shortcut = ?, category = ?, mode = ?, persona_id = ?, template = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        input.title.trim(),
+        cleanShortcut,
+        category,
+        mode,
+        personaId,
+        input.template.trim(),
+        now,
+        id,
+      );
+  if (Number(res.changes) === 0) return null;
+  return {
+    id,
+    title: input.title.trim(),
+    shortcut: cleanShortcut,
+    category,
+    mode: mode ?? undefined,
+    personaId: personaId ?? undefined,
     template: input.template.trim(),
     createdAt: now,
     updatedAt: now,
@@ -2470,4 +2700,682 @@ export function deleteMiniApp(id: string, ownerId?: string): boolean {
         .run(id, ownerId)
     : db.prepare("DELETE FROM mini_apps WHERE id = ?").run(id);
   return Number(res.changes) > 0;
+}
+
+/*═════════════════════════════════════════════════════════════════════════════
+  Chrome Built-in AI Model Manager (Fitur 1) — CRUD
+══════════════════════════════════════════════════════════════════════════════*/
+interface ChromeModelRow {
+  id: string;
+  name: string;
+  display_name: string;
+  version: string | null;
+  size_bytes: number | null;
+  status: string;
+  progress: number;
+  capabilities: string;
+  min_chrome_version: number | null;
+  enabled_flags: string;
+  last_checked_at: number;
+  error_message: string | null;
+  auto_download: number;
+  created_at: number;
+  updated_at: number;
+}
+
+function mapChromeModel(row: ChromeModelRow): ChromeOnDeviceModel {
+  return {
+    id: row.id,
+    name: row.name,
+    displayName: row.display_name,
+    version: row.version ?? undefined,
+    sizeBytes: row.size_bytes ?? undefined,
+    status: row.status as ChromeModelStatus,
+    progress: row.progress,
+    capabilities: safeJsonParse<string[]>(row.capabilities, []),
+    minChromeVersion: row.min_chrome_version ?? undefined,
+    enabledFlags: safeJsonParse<string[]>(row.enabled_flags, []),
+    lastCheckedAt: row.last_checked_at,
+    errorMessage: row.error_message ?? undefined,
+    autoDownload: Boolean(row.auto_download),
+  };
+}
+
+export function listChromeModels(): ChromeOnDeviceModel[] {
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT * FROM chrome_models ORDER BY updated_at DESC")
+    .all() as unknown as ChromeModelRow[];
+  return rows.map(mapChromeModel);
+}
+
+export function getChromeModel(id: string): ChromeOnDeviceModel | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM chrome_models WHERE id = ?")
+    .get(id) as unknown as ChromeModelRow | undefined;
+  if (!row) return null;
+  return mapChromeModel(row);
+}
+
+export function upsertChromeModel(model: Partial<ChromeOnDeviceModel> & { id: string }): ChromeOnDeviceModel {
+  const db = getDb();
+  const now = Date.now();
+  const existing = getChromeModel(model.id);
+
+  if (existing) {
+    db.prepare(`
+      UPDATE chrome_models SET
+        name = COALESCE(?, name),
+        display_name = COALESCE(?, display_name),
+        version = COALESCE(?, version),
+        size_bytes = COALESCE(?, size_bytes),
+        status = COALESCE(?, status),
+        progress = COALESCE(?, progress),
+        capabilities = COALESCE(?, capabilities),
+        min_chrome_version = COALESCE(?, min_chrome_version),
+        enabled_flags = COALESCE(?, enabled_flags),
+        last_checked_at = COALESCE(?, last_checked_at),
+        error_message = COALESCE(?, error_message),
+        auto_download = COALESCE(?, auto_download),
+        updated_at = ?
+      WHERE id = ?
+    `).run(
+      model.name ?? null,
+      model.displayName ?? null,
+      model.version ?? null,
+      model.sizeBytes ?? null,
+      model.status ?? null,
+      model.progress ?? null,
+      model.capabilities ? JSON.stringify(model.capabilities) : null,
+      model.minChromeVersion ?? null,
+      model.enabledFlags ? JSON.stringify(model.enabledFlags) : null,
+      model.lastCheckedAt ?? null,
+      model.errorMessage ?? null,
+      model.autoDownload !== undefined ? (model.autoDownload ? 1 : 0) : null,
+      now,
+      model.id
+    );
+  } else {
+    db.prepare(`
+      INSERT INTO chrome_models (
+        id, name, display_name, version, size_bytes, status, progress,
+        capabilities, min_chrome_version, enabled_flags, last_checked_at,
+        error_message, auto_download, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      model.id,
+      model.name ?? "",
+      model.displayName ?? "",
+      model.version ?? null,
+      model.sizeBytes ?? null,
+      model.status ?? "not-installed",
+      model.progress ?? 0,
+      model.capabilities ? JSON.stringify(model.capabilities) : "[]",
+      model.minChromeVersion ?? null,
+      model.enabledFlags ? JSON.stringify(model.enabledFlags) : "[]",
+      model.lastCheckedAt ?? now,
+      model.errorMessage ?? null,
+      model.autoDownload ?? false ? 1 : 0,
+      now,
+      now
+    );
+  }
+
+  return getChromeModel(model.id)!;
+}
+
+export function deleteChromeModel(id: string): boolean {
+  const db = getDb();
+  const res = db.prepare("DELETE FROM chrome_models WHERE id = ?").run(id);
+  return Number(res.changes) > 0;
+}
+
+/*═════════════════════════════════════════════════════════════════════════════
+  Offline Vector RAG (Fitur 2) — CRUD
+══════════════════════════════════════════════════════════════════════════════*/
+interface VectorDocRow {
+  id: string;
+  owner_id: string;
+  thread_id: string | null;
+  title: string;
+  content: string;
+  mime_type: string;
+  chunk_count: number;
+  char_count: number;
+  embedding_model: string;
+  created_at: number;
+  updated_at: number;
+}
+
+function mapVectorDoc(row: VectorDocRow): VectorDocument {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    threadId: row.thread_id,
+    title: row.title,
+    content: row.content,
+    mimeType: row.mime_type,
+    chunkCount: row.chunk_count,
+    charCount: row.char_count,
+    embeddingModel: row.embedding_model,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+interface VectorChunkRow {
+  id: string;
+  document_id: string;
+  chunk_index: number;
+  text: string;
+  embedding_json: string;
+  token_count: number | null;
+  created_at: number;
+}
+
+function mapVectorChunk(row: VectorChunkRow): VectorChunk {
+  return {
+    id: row.id,
+    documentId: row.document_id,
+    chunkIndex: row.chunk_index,
+    text: row.text,
+    embedding: safeJsonParse<number[]>(row.embedding_json, []),
+    tokenCount: row.token_count ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+export function createVectorDocument(input: {
+  ownerId?: string;
+  threadId?: string | null;
+  title: string;
+  content: string;
+  mimeType?: string;
+  embeddingModel?: string;
+  chunks: Array<{ chunkIndex: number; text: string; embedding: number[] }>;
+}): VectorDocument {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const chunks = input.chunks;
+
+  db.prepare(`
+    INSERT INTO vector_documents (
+      id, owner_id, thread_id, title, content, mime_type,
+      chunk_count, char_count, embedding_model, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    input.ownerId ?? "",
+    input.threadId ?? null,
+    input.title,
+    input.content,
+    input.mimeType ?? "text/plain",
+    chunks.length,
+    input.content.length,
+    input.embeddingModel ?? "chrome-embedding",
+    now,
+    now
+  );
+
+  const insertChunk = db.prepare(`
+    INSERT INTO vector_chunks (id, document_id, chunk_index, text, embedding_json, token_count, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const c of chunks) {
+    insertChunk.run(
+      crypto.randomUUID(),
+      id,
+      c.chunkIndex,
+      c.text,
+      JSON.stringify(c.embedding),
+      c.embedding.length,
+      now
+    );
+  }
+
+  return mapVectorDoc({
+    id,
+    owner_id: input.ownerId ?? "",
+    thread_id: input.threadId ?? null,
+    title: input.title,
+    content: input.content,
+    mime_type: input.mimeType ?? "text/plain",
+    chunk_count: chunks.length,
+    char_count: input.content.length,
+    embedding_model: input.embeddingModel ?? "chrome-embedding",
+    created_at: now,
+    updated_at: now,
+  });
+}
+
+export function listVectorDocuments(ownerId?: string, threadId?: string | null): VectorDocument[] {
+  const db = getDb();
+  let rows: VectorDocRow[];
+  if (ownerId && threadId) {
+    rows = db
+      .prepare("SELECT * FROM vector_documents WHERE owner_id = ? AND (thread_id IS NULL OR thread_id = ?) ORDER BY created_at DESC")
+      .all(ownerId, threadId) as unknown as VectorDocRow[];
+  } else if (ownerId) {
+    rows = db
+      .prepare("SELECT * FROM vector_documents WHERE owner_id = ? ORDER BY created_at DESC")
+      .all(ownerId) as unknown as VectorDocRow[];
+  } else if (threadId) {
+    rows = db
+      .prepare("SELECT * FROM vector_documents WHERE thread_id IS NULL OR thread_id = ? ORDER BY created_at DESC")
+      .all(threadId) as unknown as VectorDocRow[];
+  } else {
+    rows = db
+      .prepare("SELECT * FROM vector_documents ORDER BY created_at DESC")
+      .all() as unknown as VectorDocRow[];
+  }
+  return rows.map(mapVectorDoc);
+}
+
+export function getVectorDocumentChunks(documentId: string): VectorChunk[] {
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT * FROM vector_chunks WHERE document_id = ? ORDER BY chunk_index ASC")
+    .all(documentId) as unknown as VectorChunkRow[];
+  return rows.map(mapVectorChunk);
+}
+
+export function deleteVectorDocument(id: string): boolean {
+  const db = getDb();
+  const res = db.prepare("DELETE FROM vector_documents WHERE id = ?").run(id);
+  return Number(res.changes) > 0;
+}
+
+function cosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  if (normA === 0 || normB === 0) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+export function searchVectorDocuments(
+  queryEmbedding: number[],
+  options: VectorSearchOptions
+): VectorSearchResult[] {
+  const ownerId = options.ownerId;
+  const threadId = options.threadId;
+  const topK = options.topK ?? 5;
+  const minScore = options.minScore ?? 0.3;
+
+  const docs = listVectorDocuments(ownerId, threadId);
+  const results: VectorSearchResult[] = [];
+
+  for (const doc of docs) {
+    const chunks = getVectorDocumentChunks(doc.id);
+    for (const chunk of chunks) {
+      const emb = Array.isArray(chunk.embedding) ? chunk.embedding : Array.from(chunk.embedding);
+      const score = cosineSimilarity(queryEmbedding, emb);
+      if (score >= minScore) {
+        results.push({ chunk, document: doc, score });
+      }
+    }
+  }
+
+  results.sort((a, b) => b.score - a.score);
+  return results.slice(0, topK);
+}
+
+/*═════════════════════════════════════════════════════════════════════════════
+  Autonomous Agent Chain (Fitur 3) — CRUD
+══════════════════════════════════════════════════════════════════════════════*/
+interface AgentChainRow {
+  id: string;
+  owner_id: string;
+  thread_id: string | null;
+  topic: string;
+  status: string;
+  current_step: string;
+  steps_completed: string;
+  max_iterations: number;
+  current_iteration: number;
+  input_prompt: string;
+  plan_output: string | null;
+  draft_output: string | null;
+  review_output: string | null;
+  final_output: string | null;
+  errors: string;
+  started_at: number;
+  completed_at: number | null;
+  iterations: string;
+}
+
+function mapAgentChain(row: AgentChainRow): AgentChainExecution {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    threadId: row.thread_id,
+    topic: row.topic,
+    status: row.status as AgentChainExecution["status"],
+    currentStep: row.current_step as AgentChainStep,
+    stepsCompleted: safeJsonParse<AgentChainStep[]>(row.steps_completed, []),
+    maxIterations: row.max_iterations,
+    currentIteration: row.current_iteration,
+    inputPrompt: row.input_prompt,
+    planOutput: row.plan_output ?? undefined,
+    draftOutput: row.draft_output ?? undefined,
+    reviewOutput: row.review_output ?? undefined,
+    finalOutput: row.final_output ?? undefined,
+    errors: safeJsonParse<string[]>(row.errors, []),
+    startedAt: row.started_at,
+    completedAt: row.completed_at ?? undefined,
+    iterations: safeJsonParse<AgentChainIteration[]>(row.iterations, []),
+  };
+}
+
+export function createAgentChainExecution(input: {
+  ownerId?: string;
+  threadId?: string | null;
+  topic: string;
+  inputPrompt: string;
+  maxIterations?: number;
+}): AgentChainExecution {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const now = Date.now();
+
+  db.prepare(`
+    INSERT INTO agent_chain_executions (
+      id, owner_id, thread_id, topic, status, current_step,
+      steps_completed, max_iterations, current_iteration,
+      input_prompt, errors, started_at, iterations
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    input.ownerId ?? "",
+    input.threadId ?? null,
+    input.topic,
+    "pending",
+    "planner",
+    JSON.stringify([]),
+    input.maxIterations ?? 3,
+    0,
+    input.inputPrompt,
+    JSON.stringify([]),
+    now,
+    JSON.stringify([])
+  );
+
+  return getAgentChainExecution(id)!;
+}
+
+export function getAgentChainExecution(id: string): AgentChainExecution | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM agent_chain_executions WHERE id = ?")
+    .get(id) as unknown as AgentChainRow | undefined;
+  if (!row) return null;
+  return mapAgentChain(row);
+}
+
+export function updateAgentChainExecution(
+  id: string,
+  patch: Partial<
+    Pick<
+      AgentChainExecution,
+      | "status"
+      | "currentStep"
+      | "stepsCompleted"
+      | "currentIteration"
+      | "planOutput"
+      | "draftOutput"
+      | "reviewOutput"
+      | "finalOutput"
+      | "errors"
+      | "completedAt"
+      | "iterations"
+    >
+  >
+): AgentChainExecution | null {
+  const db = getDb();
+  const now = Date.now();
+
+  const fields: string[] = [];
+  const values: unknown[] = [];
+
+  if (patch.status !== undefined) { fields.push("status = ?"); values.push(patch.status); }
+  if (patch.currentStep !== undefined) { fields.push("current_step = ?"); values.push(patch.currentStep); }
+  if (patch.stepsCompleted !== undefined) { fields.push("steps_completed = ?"); values.push(JSON.stringify(patch.stepsCompleted)); }
+  if (patch.currentIteration !== undefined) { fields.push("current_iteration = ?"); values.push(patch.currentIteration); }
+  if (patch.planOutput !== undefined) { fields.push("plan_output = ?"); values.push(patch.planOutput); }
+  if (patch.draftOutput !== undefined) { fields.push("draft_output = ?"); values.push(patch.draftOutput); }
+  if (patch.reviewOutput !== undefined) { fields.push("review_output = ?"); values.push(patch.reviewOutput); }
+  if (patch.finalOutput !== undefined) { fields.push("final_output = ?"); values.push(patch.finalOutput); }
+  if (patch.errors !== undefined) { fields.push("errors = ?"); values.push(JSON.stringify(patch.errors)); }
+  if (patch.completedAt !== undefined) { fields.push("completed_at = ?"); values.push(patch.completedAt); }
+  if (patch.iterations !== undefined) { fields.push("iterations = ?"); values.push(JSON.stringify(patch.iterations)); }
+
+  if (fields.length === 0) return getAgentChainExecution(id);
+
+  fields.push("updated_at = ?");
+  values.push(now, id);
+
+  db.prepare(`UPDATE agent_chain_executions SET ${fields.join(", ")} WHERE id = ?`).run(...(values as Array<string | number | null>));
+  return getAgentChainExecution(id);
+}
+
+export function listAgentChainExecutions(ownerId?: string): AgentChainExecution[] {
+  const db = getDb();
+  const rows = ownerId
+    ? (db.prepare("SELECT * FROM agent_chain_executions WHERE owner_id = ? ORDER BY started_at DESC").all(ownerId) as unknown as AgentChainRow[])
+    : (db.prepare("SELECT * FROM agent_chain_executions ORDER BY started_at DESC").all() as unknown as AgentChainRow[]);
+  return rows.map(mapAgentChain);
+}
+
+/*═════════════════════════════════════════════════════════════════════════════
+  LAN Peer-to-Peer AI Mesh (Fitur 5) — CRUD
+══════════════════════════════════════════════════════════════════════════════*/
+interface MeshNodeRow {
+  id: string;
+  name: string;
+  device_id: string;
+  ip_address: string;
+  port: number;
+  status: string;
+  capabilities: string;
+  models: string;
+  last_seen: number;
+  latency_ms: number | null;
+  is_host: number;
+  max_concurrent_jobs: number;
+  current_jobs: number;
+  created_at: number;
+  updated_at: number;
+}
+
+function mapMeshNode(row: MeshNodeRow): MeshNode {
+  return {
+    id: row.id,
+    name: row.name,
+    deviceId: row.device_id,
+    ipAddress: row.ip_address,
+    port: row.port,
+    status: row.status as MeshNodeStatus,
+    capabilities: safeJsonParse<string[]>(row.capabilities, []),
+    models: safeJsonParse<string[]>(row.models, []),
+    lastSeen: row.last_seen,
+    latencyMs: row.latency_ms ?? null,
+    isHost: Boolean(row.is_host),
+    maxConcurrentJobs: row.max_concurrent_jobs,
+    currentJobs: row.current_jobs,
+  };
+}
+
+export function registerMeshNode(input: {
+  id: string;
+  name: string;
+  deviceId: string;
+  ipAddress: string;
+  port: number;
+  capabilities?: string[];
+  models?: string[];
+  isHost?: boolean;
+  maxConcurrentJobs?: number;
+}): MeshNode {
+  const db = getDb();
+  const now = Date.now();
+
+  db.prepare(`
+    INSERT INTO mesh_nodes (
+      id, name, device_id, ip_address, port, status, capabilities,
+      models, last_seen, latency_ms, is_host, max_concurrent_jobs,
+      current_jobs, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, 'online', ?, ?, ?, null, ?, ?, 0, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      ip_address = excluded.ip_address,
+      port = excluded.port,
+      status = 'online',
+      capabilities = excluded.capabilities,
+      models = excluded.models,
+      last_seen = excluded.last_seen,
+      is_host = excluded.is_host,
+      max_concurrent_jobs = excluded.max_concurrent_jobs,
+      updated_at = excluded.updated_at
+  `).run(
+    input.id,
+    input.name,
+    input.deviceId,
+    input.ipAddress,
+    input.port,
+    JSON.stringify(input.capabilities ?? []),
+    JSON.stringify(input.models ?? []),
+    now,
+    input.isHost ? 1 : 0,
+    input.maxConcurrentJobs ?? 3,
+    now,
+    now
+  );
+
+  return getMeshNode(input.id)!;
+}
+
+export function getMeshNode(id: string): MeshNode | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM mesh_nodes WHERE id = ?")
+    .get(id) as unknown as MeshNodeRow | undefined;
+  if (!row) return null;
+  return mapMeshNode(row);
+}
+
+export function listMeshNodes(): MeshNode[] {
+  const db = getDb();
+  const now = Date.now();
+  db.prepare(
+    "UPDATE mesh_nodes SET status = 'unreachable' WHERE status != 'offline' AND last_seen < ?"
+  ).run(now - 120_000);
+
+  const rows = db
+    .prepare("SELECT * FROM mesh_nodes ORDER BY last_seen DESC")
+    .all() as unknown as MeshNodeRow[];
+  return rows.map(mapMeshNode);
+}
+
+export function updateMeshNodeHeartbeat(id: string, latencyMs?: number): void {
+  const db = getDb();
+  const now = Date.now();
+  db.prepare(
+    "UPDATE mesh_nodes SET last_seen = ?, latency_ms = COALESCE(?, latency_ms), status = 'online', updated_at = ? WHERE id = ?"
+  ).run(now, latencyMs ?? null, now, id);
+}
+
+interface MeshJobRow {
+  id: string;
+  requester_id: string;
+  assignee_id: string | null;
+  type: string;
+  payload: string;
+  status: string;
+  result: string | null;
+  error: string | null;
+  created_at: number;
+  started_at: number | null;
+  completed_at: number | null;
+  timeout_ms: number;
+}
+
+function mapMeshJob(row: MeshJobRow): MeshJob {
+  return {
+    id: row.id,
+    requesterId: row.requester_id,
+    assigneeId: row.assignee_id ?? undefined,
+    type: row.type as MeshJob["type"],
+    payload: safeJsonParse<Record<string, unknown>>(row.payload, {}),
+    status: row.status as MeshJob["status"],
+    result: row.result ? safeJsonParse<unknown>(row.result, null) : undefined,
+    error: row.error ?? undefined,
+    createdAt: row.created_at,
+    startedAt: row.started_at ?? undefined,
+    completedAt: row.completed_at ?? undefined,
+    timeoutMs: row.timeout_ms,
+  };
+}
+
+export function createMeshJob(input: {
+  requesterId: string;
+  type: MeshJob["type"];
+  payload: Record<string, unknown>;
+  timeoutMs?: number;
+}): MeshJob {
+  const db = getDb();
+  const id = `mesh_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+  const now = Date.now();
+
+  db.prepare(`
+    INSERT INTO mesh_jobs (id, requester_id, type, payload, status, created_at, timeout_ms)
+    VALUES (?, ?, ?, ?, 'pending', ?, ?)
+  `).run(id, input.requesterId, input.type, JSON.stringify(input.payload), now, input.timeoutMs ?? 30_000);
+
+  return getMeshJob(id)!;
+}
+
+export function getMeshJob(id: string): MeshJob | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM mesh_jobs WHERE id = ?")
+    .get(id) as unknown as MeshJobRow | undefined;
+  if (!row) return null;
+  return mapMeshJob(row);
+}
+
+export function listMeshJobs(requesterId?: string): MeshJob[] {
+  const db = getDb();
+  const rows = requesterId
+    ? (db.prepare("SELECT * FROM mesh_jobs WHERE requester_id = ? ORDER BY created_at DESC").all(requesterId) as unknown as MeshJobRow[])
+    : (db.prepare("SELECT * FROM mesh_jobs ORDER BY created_at DESC").all() as unknown as MeshJobRow[]);
+  return rows.map(mapMeshJob);
+}
+
+export function updateMeshJob(
+  id: string,
+  patch: Partial<Pick<MeshJob, "status" | "assigneeId" | "result" | "error" | "startedAt" | "completedAt">>
+): MeshJob | null {
+  const db = getDb();
+  const fields: string[] = [];
+  const values: unknown[] = [];
+
+  if (patch.status !== undefined) { fields.push("status = ?"); values.push(patch.status); }
+  if (patch.assigneeId !== undefined) { fields.push("assignee_id = ?"); values.push(patch.assigneeId); }
+  if (patch.result !== undefined) { fields.push("result = ?"); values.push(JSON.stringify(patch.result)); }
+  if (patch.error !== undefined) { fields.push("error = ?"); values.push(patch.error); }
+  if (patch.startedAt !== undefined) { fields.push("started_at = ?"); values.push(patch.startedAt); }
+  if (patch.completedAt !== undefined) { fields.push("completed_at = ?"); values.push(patch.completedAt); }
+
+  if (fields.length === 0) return getMeshJob(id);
+
+  db.prepare(`UPDATE mesh_jobs SET ${fields.join(", ")} WHERE id = ?`).run(...(values as Array<string | number | null>), id);
+  return getMeshJob(id);
 }

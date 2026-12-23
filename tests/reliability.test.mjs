@@ -23,8 +23,26 @@ function loadTypeScriptModule(relativePath, mocks = {}) {
     },
   }).outputText;
   const loadedModule = { exports: {} };
-  const fakeRequire = (specifier) =>
-    Object.hasOwn(mocks, specifier) ? mocks[specifier] : requireFromTest(specifier);
+  const fakeRequire = (specifier) => {
+    if (Object.hasOwn(mocks, specifier)) return mocks[specifier];
+    if (specifier === "@/lib/download" || specifier === "./download") {
+      return { downloadText: () => {} };
+    }
+    if (specifier.startsWith("@/")) {
+      const resolved = path.join(__dirname, "..", "src", specifier.slice(2));
+      for (const candidate of [resolved, `${resolved}.ts`, `${resolved}.tsx`, `${resolved}.js`, path.join(resolved, "index.ts")]) {
+        if (fs.existsSync(candidate)) return requireFromTest(candidate);
+      }
+      throw new Error(`Cannot resolve test alias: ${specifier}`);
+    }
+    if (specifier.startsWith(".")) {
+      const resolved = path.resolve(path.dirname(filePath), specifier);
+      for (const candidate of [resolved, `${resolved}.ts`, `${resolved}.tsx`, `${resolved}.js`, path.join(resolved, "index.ts")]) {
+        if (fs.existsSync(candidate)) return requireFromTest(candidate);
+      }
+    }
+    return requireFromTest(specifier);
+  };
 
   new Function("require", "module", "exports", output)(
     fakeRequire,
@@ -583,14 +601,14 @@ test("rejects spoofed native admin cookie from LAN and proxied requests", () => 
     host: "127.0.0.1:3000",
     "x-litert-lan-proxy": "1",
     "x-forwarded-for": "192.168.1.25",
-    "x-forwarded-host": "192.168.1.2:3443",
+    "x-forwarded-host": "192.168.1.2:3444",
   });
   assert.equal(isLoopbackRequest(lanProxiedReq), false);
   assert.equal(isNativeAdmin(lanProxiedReq), false);
 
   const foreignOriginReq = mkReq({
     host: "127.0.0.1:3000",
-    origin: "https://192.168.1.2:3443",
+    origin: "https://192.168.1.2:3444",
   });
   assert.equal(isLoopbackRequest(foreignOriginReq), false);
   assert.equal(isNativeAdmin(foreignOriginReq), false);
@@ -1426,6 +1444,33 @@ test("openui-validator repairs invalid optional enums, skipped named args, numer
     `Expected repaired CRUD Card/List/equals output, got: ${crudScreenshotCase.errors.join("; ")}`,
   );
   assert.equal(crudScreenshotCase.repaired, true);
+
+  const cardVariantScreenshotCase = validateOpenUISource(
+    [
+      "root = Col([",
+      '  Card([Text("Uji Pemahaman Deskripsi Visual")], "Uji Pemahaman Deskripsi Visual"),',
+      '  Card("Kontras dan elemen manusia", "outline")',
+      "])",
+    ].join("\n"),
+  );
+  assert.equal(
+    cardVariantScreenshotCase.valid,
+    true,
+    `Expected repaired Card variant, got: ${cardVariantScreenshotCase.errors.join("; ")}`,
+  );
+  assert.equal(cardVariantScreenshotCase.repaired, true);
+  assert.match(cardVariantScreenshotCase.source, /Card\(\[[\s\S]*\], "soft"\)/);
+
+  const namedCardVariantCase = validateOpenUISource(
+    'root = Col([Card(children=[Text("Kontras")], variant="Uji Pemahaman Deskripsi Visual")])',
+  );
+  assert.equal(
+    namedCardVariantCase.valid,
+    true,
+    `Expected repaired named Card variant, got: ${namedCardVariantCase.errors.join("; ")}`,
+  );
+  assert.equal(namedCardVariantCase.repaired, true);
+  assert.match(namedCardVariantCase.source, /variant|Card\(/);
 });
 
 test("openui-validator repairs named Title args and wraps a single Chart data row", () => {

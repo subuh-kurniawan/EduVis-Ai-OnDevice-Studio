@@ -1330,7 +1330,7 @@ export function GeminiLiveModal({
                 onClick={() => {
                   primeAudioPlayback();
                   stopSpeech();
-                  enqueueSpeech("Halo! Saya EduVis LiteRT Studio dengan suara lokal offline siap membantu Anda.");
+                  enqueueSpeech("Halo! Saya EduVis Chrome On-Device AI Studio dengan suara lokal offline siap membantu Anda.");
                 }}
               >
                 <PlayIcon size={11} />

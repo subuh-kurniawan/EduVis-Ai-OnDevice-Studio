@@ -10,6 +10,7 @@ import {
   loadGeminiTtsApiKeys,
 } from "@/lib/gemini-tts-settings";
 import { mergeWavBlobs } from "@/lib/local-audio";
+import { downloadBlob, downloadText } from "@/lib/download";
 import type { KnowledgeDocument, StoredMessage } from "@/lib/types";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
@@ -631,13 +632,7 @@ ${sourceMaterial.slice(0, 9000)}`,
     const md = `# Podcast Audio Overview — ${threadTitle}\n\n${turns
       .map((t) => `**${t.speaker}:** ${t.text}`)
       .join("\n\n")}`;
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `podcast-${Date.now()}.md`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(md, `podcast-${Date.now()}.md`, "text/markdown;charset=utf-8");
   };
 
   const handleDownloadAudioWav = async () => {
@@ -669,12 +664,7 @@ ${sourceMaterial.slice(0, 9000)}`,
       setExportProgressText("Menggabungkan audio...");
       const mergedBlob = await mergeWavBlobs(blobs, 280);
       if (ctrl.signal.aborted) return;
-      const url = URL.createObjectURL(mergedBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `podcast-${Date.now()}.wav`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      downloadBlob(mergedBlob, `podcast-${Date.now()}.wav`);
     } catch (error) {
       if (!ctrl.signal.aborted) {
         setGenError(

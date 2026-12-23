@@ -260,10 +260,17 @@ export function parseTextualToolCall(
   text: string,
   allowedToolNames: string[],
 ): { name: string; args: Record<string, unknown> } | null {
-  const match = text.match(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/i);
+  const match =
+    text.match(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/i) ??
+    text.match(/\[TOOL_CALL\]\s*([\s\S]*?)\s*\[\/TOOL_CALL\]/i);
   if (!match?.[1]) return null;
   try {
-    const parsed = JSON.parse(match[1].trim()) as {
+    const rawJson = match[1]
+      .trim()
+      .replace(/^```(?:json)?\s*\n?/i, "")
+      .replace(/\n?```\s*$/i, "")
+      .trim();
+    const parsed = JSON.parse(rawJson) as {
       name?: unknown;
       arguments?: unknown;
       args?: unknown;
