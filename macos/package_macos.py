@@ -272,6 +272,22 @@ def copy_python_runtime(frameworks_dir: Path) -> None:
     )
 
 
+def ignore_tts_installation(directory: str, names: list[str]) -> set[str]:
+    ignored = set(
+        shutil.ignore_patterns(".git", "__pycache__", "*.pyc", ".DS_Store")(
+            directory, names
+        )
+    )
+    if Path(directory).name == "tts_engine":
+        ignored.update(name for name in names if name == ".cache")
+        ignored.update(
+            name
+            for name in names
+            if name in {".venv_tts", "models", "TTS-Indonesia-Gratis"}
+        )
+    return ignored
+
+
 def copy_app_payload(resources_dir: Path) -> None:
     standalone = PROJECT_DIR / ".next" / "standalone"
     if not (standalone / "server.js").is_file():
@@ -285,7 +301,7 @@ def copy_app_payload(resources_dir: Path) -> None:
         app_root,
         symlinks=True,
         dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns(".git"),
+        ignore=ignore_tts_installation,
     )
     static_source = PROJECT_DIR / ".next" / "static"
     if static_source.is_dir():
@@ -309,39 +325,19 @@ def copy_app_payload(resources_dir: Path) -> None:
 
     tts_source = PROJECT_DIR / "tts_engine"
     tts_target = app_root / "tts_engine"
-    if not (tts_target / ".venv_tts" / "bin").is_dir() and tts_source.is_dir():
+    if tts_source.is_dir():
         shutil.copytree(
             tts_source,
             tts_target,
             symlinks=True,
             dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
+            ignore=ignore_tts_installation,
         )
 
-    tts_python = app_root / "tts_engine" / ".venv_tts" / "bin" / "tts"
-    if not tts_python.parent.is_dir():
-        raise RuntimeError("Runtime TTS lokal tidak ditemukan di output standalone.")
-    tts_python.write_text(
-        """#!/bin/sh
-set -eu
-RESOURCES_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/../../../.." && pwd)"
-PYTHON_HOME="$RESOURCES_DIR/../Frameworks/Python311.framework/Versions/3.11"
-PYTHONPATH="$RESOURCES_DIR/app/tts_engine/.venv_tts/lib/python3.11/site-packages:$RESOURCES_DIR/app/tts_engine/TTS-Indonesia-Gratis"
-export PYTHONHOME="$PYTHON_HOME"
-export PYTHONPATH
-exec "$PYTHON_HOME/bin/python3.11" "$RESOURCES_DIR/app/tts_engine/.venv_tts/bin/tts-entry.py" "$@"
-""",
-        encoding="utf-8",
-    )
-    tts_python.chmod(0o755)
-    tts_entrypoint = tts_python.parent / "tts-entry.py"
-    tts_entrypoint.write_text(
-        "import sys\nfrom TTS.bin.synthesize import main\n\n"
-        "if __name__ == '__main__':\n"
-        "    sys.argv[0] = sys.argv[0].removesuffix('.exe')\n"
-        "    sys.exit(main())\n",
-        encoding="utf-8",
-    )
+    setup_source = PROJECT_DIR / "scripts" / "setup_local_tts.py"
+    setup_target = app_root / "scripts" / "setup_local_tts.py"
+    setup_target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(setup_source, setup_target)
 
 
 def create_litert_launcher(resources_dir: Path) -> None:

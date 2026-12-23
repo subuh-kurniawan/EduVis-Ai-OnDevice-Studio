@@ -60,6 +60,11 @@ interface VoiceCatalogResponse {
   voices: VoiceOption[];
 }
 
+interface TtsSetupResponse {
+  state: "idle" | "running" | "completed" | "failed";
+  message: string;
+}
+
 const CITRA_VOICE: VoiceOption = {
   id: "gemma4:citra",
   name: "Citra — Perempuan Ceria & Ekspresif (ID)",
@@ -130,6 +135,7 @@ export function GeminiLiveModal({
   const [manualInput, setManualInput] = useState("");
   const [localVoiceOnline, setLocalVoiceOnline] = useState(false);
   const [canLaunchNeural, setCanLaunchNeural] = useState(false);
+  const [ttsSetupRequired, setTtsSetupRequired] = useState(false);
   const [asrAvailable, setAsrAvailable] = useState(false);
   const [asrError, setAsrError] = useState<string | null>(null);
   const [asrStatus, setAsrStatus] = useState<"checking" | "available" | "unavailable">("checking");
@@ -368,6 +374,7 @@ export function GeminiLiveModal({
       const data = (await res.json()) as VoiceCatalogResponse;
       setLocalVoiceOnline(Boolean(data.localVoiceOnline));
       setCanLaunchNeural(Boolean(data.canLaunchNeural));
+      setTtsSetupRequired(Boolean(data.setupRequired));
       setAsrAvailable(Boolean(data.asrAvailable));
       setAsrError(data.asrError ?? null);
       setAsrStatus(data.asrAvailable ? "available" : "unavailable");
@@ -381,7 +388,7 @@ export function GeminiLiveModal({
       });
       if (data.setupRequired && !data.localVoiceOnline) {
         setStatusNote(
-          "Neural TTS offline belum disiapkan. Jalankan python3.11 scripts/setup_local_tts.py sekali dari workspace.",
+          "Neural TTS belum dipasang. Aktivasi pertama akan meminta persetujuan untuk mengunduh dan memasang komponennya.",
         );
       } else if (data.asrError) {
         setStatusNote(data.asrError);
@@ -418,8 +425,55 @@ export function GeminiLiveModal({
 
   const handleLaunchNeuralTts = async () => {
     setIsLaunchingNeural(true);
-    setStatusNote("Menyalakan Neural TTS lokal dan memuat model VITS...");
     try {
+      if (ttsSetupRequired) {
+        const consent = window.confirm(
+          "Setup Neural TTS akan mengunduh sekitar 366 MB aset model terverifikasi dan memasang dependensi Python yang membutuhkan beberapa GB ruang disk. " +
+            "Model VITS Wikidepia berlisensi non-komersial; source TTS-Indonesia-Gratis berlisensi GPL-3.0; model Piper berlisensi MIT. " +
+            "Preset Mengetik tidak disertakan. Setup memerlukan koneksi internet. Lanjutkan?",
+        );
+        if (!consent) {
+          setStatusNote("Setup Neural TTS dibatalkan. Fitur AI lainnya tetap dapat digunakan.");
+          return;
+        }
+
+        setStatusNote("Memulai setup Neural TTS dan mengunduh aset terverifikasi...");
+        const setupResponse = await fetch("/api/voice?action=setup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ consent: true }),
+        });
+        const setupData = (await setupResponse.json()) as {
+          status?: TtsSetupResponse;
+          error?: { message?: string };
+        };
+        if (!setupResponse.ok || !setupData.status) {
+          throw new Error(setupData.error?.message || "Gagal memulai setup Neural TTS.");
+        }
+
+        let setupStatus = setupData.status;
+        const setupDeadline = Date.now() + 45 * 60 * 1000;
+        while (setupStatus.state === "running" && Date.now() < setupDeadline) {
+          setStatusNote(`Menyiapkan Neural TTS: ${setupStatus.message}`);
+          await new Promise((resolve) => window.setTimeout(resolve, 1500));
+          const statusResponse = await fetch("/api/voice?action=setup-status", {
+            cache: "no-store",
+          });
+          if (!statusResponse.ok) {
+            throw new Error("Status setup Neural TTS tidak dapat diperiksa.");
+          }
+          setupStatus = (await statusResponse.json()) as TtsSetupResponse;
+        }
+        if (setupStatus.state === "failed") {
+          throw new Error(setupStatus.message);
+        }
+        if (setupStatus.state !== "completed") {
+          throw new Error("Setup masih berjalan. Tekan tombol aktivasi lagi untuk memeriksa progres.");
+        }
+        setTtsSetupRequired(false);
+      }
+
+      setStatusNote("Menyalakan Neural TTS lokal dan memuat model VITS...");
       const res = await fetch("/api/voice?action=start", { method: "POST" });
       const data = (await res.json()) as { ok?: boolean; starting?: boolean; error?: { message?: string } };
       if (!res.ok) {
@@ -432,8 +486,12 @@ export function GeminiLiveModal({
             : "✓ Engine VITS lokal aktif! Profil Citra, Ardi, Wibowo, dan suara lain tersedia.",
         );
       }
-    } catch {
-      setStatusNote("Gagal menghubungi endpoint launcher Neural TTS.");
+    } catch (error) {
+      setStatusNote(
+        error instanceof Error
+          ? error.message
+          : "Gagal menghubungi endpoint launcher Neural TTS.",
+      );
     } finally {
       setIsLaunchingNeural(false);
     }
@@ -1273,7 +1331,13 @@ export function GeminiLiveModal({
                 onClick={() => void handleLaunchNeuralTts()}
               >
                 <SparklesIcon size={13} />
-                <span>{isLaunchingNeural ? "Menyalakan..." : "Aktifkan Neural TTS"}</span>
+                <span>
+                  {isLaunchingNeural
+                    ? ttsSetupRequired
+                      ? "Menyiapkan..."
+                      : "Menyalakan..."
+                    : "Aktifkan Neural TTS"}
+                </span>
               </button>
             )}
 

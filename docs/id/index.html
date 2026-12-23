@@ -116,7 +116,7 @@
               <tr><td>Node.js dan npm</td><td>Pengembangan/build web</td><td>Gunakan lockfile dengan <code>npm ci</code>.</td></tr>
               <tr><td>macOS 13 Ventura+ + Xcode CLT</td><td>Build native/portable macOS</td><td>Build mengikuti arsitektur host: Apple Silicon <code>arm64</code> atau Intel <code>x64</code>.</td></tr>
               <tr><td>Windows atau Linux x64</td><td>Build aplikasi desktop/portable</td><td>Jalankan build pada OS target; tersedia installer dan paket portable.</td></tr>
-              <tr><td>Python 3.11</td><td>TTS/ASR lokal &amp; proxy HTTPS LAN</td><td>Digunakan oleh <code>scripts/start_local.py</code> dan <code>tts_engine/</code>.</td></tr>
+              <tr><td>Python 3.11</td><td>Pengembangan TTS/ASR lokal &amp; proxy HTTPS LAN</td><td>Paket macOS portable menyertakan Python bootstrap; setup TTS pengguna dijalankan saat pertama kali Neural TTS diaktifkan.</td></tr>
             </tbody>
           </table>
         </section>
@@ -174,8 +174,8 @@ LITERT_NETWORK_SHARE=1
         <section id="tts">
           <h2>Menyiapkan TTS/ASR lokal</h2>
           <pre><code>python3.11 scripts/setup_local_tts.py</code></pre>
-          <p>Script membuat environment terpisah di <code>tts_engine/.venv_tts/</code> untuk pengembangan. Pada aplikasi desktop, environment disimpan di folder data pengguna pada subfolder <code>tts_engine/.venv_tts/</code>. Setup tidak mengunduh source TTS atau bobot model. Source TTS-Indonesia-Gratis dan aset model tidak disertakan di repository ini karena merupakan dependensi pihak ketiga dengan ketentuan penggunaan tersendiri. Ikuti petunjuk di <a href="https://github.com/drat/TTS-Indonesia-Gratis">repository upstream</a>, tempatkan source dan aset yang diperlukan pada folder data TTS desktop, lalu jalankan setup. README upstream menyatakan model tidak boleh digunakan untuk tujuan komersial; tinjau seluruh lisensi sebelum memakai atau mendistribusikan aset. TTS bersifat opsional.</p>
-          <p>Jika TTS gagal, periksa versi Python, instalasi paket, ketersediaan model, port lokal, dan log proses. Jangan menyalin model besar atau output runtime ke GitHub.</p>
+          <p>Neural TTS bersifat opsional dan tidak menghambat fitur AI utama. Pada paket macOS portable, klik <strong>Aktifkan Neural TTS</strong> di Mode Live untuk memulai setup saat pertama kali diperlukan. Aplikasi meminta persetujuan sebelum mengunduh sekitar 366 MB aset VITS/Piper terverifikasi dan memasang dependensi Python yang membutuhkan beberapa GB ruang disk. Aset disimpan di folder data pengguna, bukan di dalam app. Model VITS Wikidepia berlisensi non-komersial, source <a href="https://github.com/drat/TTS-Indonesia-Gratis">TTS-Indonesia-Gratis</a> berlisensi GPL-3.0, dan model Piper berlisensi MIT; tinjau ketentuan sebelum digunakan. Preset Mengetik belum termasuk dalam setup portable.</p>
+          <p>Untuk pengembangan, jalankan <code>python3.11 scripts/setup_local_tts.py</code>; script mengunduh source/model pinned dan memverifikasi SHA-256 sebelum membuat environment di <code>tts_engine/.venv_tts/</code>. Setup memerlukan koneksi internet. Jika gagal, periksa ruang disk, koneksi, versi Python, log aplikasi, dan port lokal. Jangan commit model atau output runtime ke GitHub.</p>
         </section>
 
         <section id="pengembangan">

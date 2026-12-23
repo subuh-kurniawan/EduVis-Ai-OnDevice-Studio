@@ -17,8 +17,32 @@ const LOCAL_TTS_DIR = process.env.LITERT_TTS_DATA_DIR?.trim()
   ? path.resolve(process.env.LITERT_TTS_DATA_DIR)
   : LOCAL_TTS_CODE_DIR;
 const LOCAL_TTS_SCRIPT = path.join(LOCAL_TTS_CODE_DIR, "tts_server.py");
+const LOCAL_TTS_SETUP_SCRIPT = path.join(process.cwd(), "scripts", "setup_local_tts.py");
+const LOCAL_TTS_REQUIREMENTS = path.join(LOCAL_TTS_CODE_DIR, "requirements-live.txt");
+const LOCAL_TTS_BOOTSTRAP_PYTHON =
+  process.env.LITERT_TTS_BOOTSTRAP_PYTHON?.trim() || "python3.11";
 const LOCAL_TTS_PORT = Number(process.env.LITERT_TTS_PORT || 18766);
 const LOCAL_TTS_IDLE_TIMEOUT_MS = 120_000;
+const TTS_SETUP_REQUIRED_FILES = [
+  "models/piper/id_ID-news_tts-medium-q8.onnx",
+  "models/piper/id_ID-news_tts-medium-q8.onnx.json",
+  "models/tts_indonesia/checkpoint_1260000-inference.pth",
+  "TTS-Indonesia-Gratis/LICENSE",
+  "TTS-Indonesia-Gratis/g2p_id/data/config.json",
+  "TTS-Indonesia-Gratis/g2p_id/data/speakers.pth",
+  "TTS-Indonesia-Gratis/g2p_id/model/bert_pron.onnx",
+];
+
+type TtsSetupState = "idle" | "running" | "completed" | "failed";
+interface TtsSetupStatus {
+  state: TtsSetupState;
+  message: string;
+}
+
+declare global {
+  var __litertTtsSetupProc: ChildProcess | undefined;
+  var __litertTtsSetupStatus: TtsSetupStatus | undefined;
+}
 
 function resolveTtsPythonExecutable(): string | null {
   const candidates = [
@@ -32,6 +56,139 @@ function resolveTtsPythonExecutable(): string | null {
     if (fs.existsSync(candidate)) return candidate;
   }
   return null;
+}
+
+function areTtsAssetsReady(): boolean {
+  return TTS_SETUP_REQUIRED_FILES.every((file) => fs.existsSync(path.join(LOCAL_TTS_DIR, file)));
+}
+
+function isTtsRuntimeReady(): boolean {
+  return (
+    Boolean(resolveTtsPythonExecutable()) &&
+    fs.existsSync(path.join(LOCAL_TTS_DIR, ".venv_tts", ".eduvis-tts-setup-complete")) &&
+    areTtsAssetsReady()
+  );
+}
+
+function getTtsSetupStatus(): TtsSetupStatus {
+  if (isTtsRuntimeReady()) {
+    return { state: "completed", message: "Neural TTS siap digunakan." };
+  }
+  return (
+    globalThis.__litertTtsSetupStatus ?? {
+      state: "idle",
+      message: "Neural TTS belum dipasang.",
+    }
+  );
+}
+
+function startTtsSetup(): TtsSetupStatus {
+  if (isTtsRuntimeReady()) {
+    return { state: "completed", message: "Neural TTS siap digunakan." };
+  }
+  if (!fs.existsSync(LOCAL_TTS_SETUP_SCRIPT) || !fs.existsSync(LOCAL_TTS_REQUIREMENTS)) {
+    throw new Error("Paket setup Neural TTS tidak lengkap.");
+  }
+  if (
+    globalThis.__litertTtsSetupProc &&
+    globalThis.__litertTtsSetupProc.exitCode === null
+  ) {
+    return getTtsSetupStatus();
+  }
+
+  globalThis.__litertTtsSetupStatus = {
+    state: "running",
+    message: "Memulai pemasangan Neural TTS...",
+  };
+  const setupEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    LITERT_TTS_DATA_DIR: LOCAL_TTS_DIR,
+    LITERT_TTS_REQUIREMENTS_FILE: LOCAL_TTS_REQUIREMENTS,
+  };
+  delete setupEnv.PYTHONPATH;
+  delete setupEnv.PYTHONHOME;
+  if (process.env.LITERT_TTS_PYTHONHOME) {
+    setupEnv.PYTHONHOME = process.env.LITERT_TTS_PYTHONHOME;
+  }
+
+  try {
+    const child = spawn(
+      /*turbopackIgnore: true*/ LOCAL_TTS_BOOTSTRAP_PYTHON,
+      ["-u", LOCAL_TTS_SETUP_SCRIPT],
+      {
+        cwd: process.cwd(),
+        env: setupEnv,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    globalThis.__litertTtsSetupProc = child;
+    let outputTail = "";
+    let settled = false;
+    const finish = (state: TtsSetupState, message: string) => {
+      if (settled) return;
+      settled = true;
+      globalThis.__litertTtsSetupStatus = { state, message };
+      if (globalThis.__litertTtsSetupProc === child) {
+        globalThis.__litertTtsSetupProc = undefined;
+      }
+    };
+    const captureOutput = (chunk: Buffer | string, isError: boolean) => {
+      const text = chunk.toString();
+      outputTail = `${outputTail}${text}`.slice(-8_000);
+      const latestLine = outputTail
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .at(-1);
+      if (latestLine && !settled) {
+        globalThis.__litertTtsSetupStatus = {
+          state: "running",
+          message: latestLine.slice(-400),
+        };
+      }
+      if (isError) console.error("[voice-setup]", text.trimEnd());
+    };
+    child.stdout?.on("data", (chunk: Buffer | string) => captureOutput(chunk, false));
+    child.stderr?.on("data", (chunk: Buffer | string) => captureOutput(chunk, true));
+    child.once("error", (error) => {
+      finish("failed", `Tidak dapat menjalankan Python untuk setup TTS: ${error.message}`);
+    });
+    child.once("close", (code) => {
+      if (code === 0 && isTtsRuntimeReady()) {
+        finish("completed", "Neural TTS siap digunakan.");
+      } else {
+        const latestLine = outputTail
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .at(-1);
+        finish(
+          "failed",
+          latestLine
+            ? `Setup TTS gagal: ${latestLine.slice(-400)}`
+            : `Setup TTS gagal (kode keluar ${code ?? "tidak diketahui"}).`,
+        );
+      }
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Tidak dapat memulai setup Neural TTS.";
+    globalThis.__litertTtsSetupStatus = { state: "failed", message };
+    throw new Error(message);
+  }
+
+  return getTtsSetupStatus();
+}
+
+function isSameOriginRequest(req: NextRequest): boolean {
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("host");
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }
 
 async function hasSherpaOnnxRuntime(pythonExecutable: string | null): Promise<boolean> {
@@ -448,11 +605,15 @@ async function synthesizeWithMacosSay(text: string, voiceName: string, speed: nu
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (req.nextUrl.searchParams.get("action") === "setup-status") {
+    return Response.json(getTtsSetupStatus());
+  }
+
   const neural = await probeNeuralTtsServer();
   const ttsPython = resolveTtsPythonExecutable();
-  const canLaunchNeural = fs.existsSync(LOCAL_TTS_SCRIPT) && Boolean(ttsPython);
-  const setupRequired = fs.existsSync(LOCAL_TTS_SCRIPT) && !ttsPython;
+  const canLaunchNeural = fs.existsSync(LOCAL_TTS_SCRIPT);
+  const setupRequired = canLaunchNeural && !isTtsRuntimeReady();
   const neuralSpeakers = neural.online ? neural.speakers : getBundledNeuralSpeakers();
   const asrModelReady = fs.existsSync(path.join(LOCAL_TTS_DIR, "models/asr_id_onnx/tokens.txt"));
   const reportedAsrRuntimeReady = neural.health?.asr_runtime_ready;
@@ -503,7 +664,38 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const action = req.nextUrl.searchParams.get("action");
 
+  if (action === "setup") {
+    if (!isSameOriginRequest(req)) {
+      return Response.json({ error: { message: "Permintaan setup tidak diizinkan." } }, { status: 403 });
+    }
+    let body: { consent?: boolean };
+    try {
+      body = (await req.json()) as typeof body;
+    } catch {
+      return Response.json({ error: { message: "Body JSON tidak valid." } }, { status: 400 });
+    }
+    if (body.consent !== true) {
+      return Response.json(
+        { error: { message: "Persetujuan unduhan dan lisensi diperlukan." } },
+        { status: 400 },
+      );
+    }
+    try {
+      const status = startTtsSetup();
+      return Response.json({ ok: true, status }, { status: status.state === "completed" ? 200 : 202 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Gagal memulai setup Neural TTS.";
+      return Response.json({ error: { message } }, { status: 503 });
+    }
+  }
+
   if (action === "start") {
+    if (!isTtsRuntimeReady()) {
+      return Response.json(
+        { error: { message: "Neural TTS belum dipasang. Setujui setup sebelum mengaktifkannya." } },
+        { status: 503 },
+      );
+    }
     const release = acquireNeuralTtsRequest();
     try {
       await ensureNeuralTtsProcess();
