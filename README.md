@@ -28,6 +28,8 @@ Selama ini, menjalankan AI lokal sering menuntut kompromi yang melelahkan: memas
 - **Berbagi HTTPS LAN + QR Code 1-Klik:** Ikon QR Code di toolbar atas dan panel **Kontrol → Server** menampilkan tautan `https://<IP-WiFi>:3444` lengkap dengan QR Code offline.
 - **Mode Live Anti-Sleep:** Memakai **Screen Wake Lock API** agar layar Android/iPhone tidak mati selama sesi Live berjalan, serta TTS neural lokal (`tts_engine/`) dengan penutup audio halus tanpa noise ekor.
 - **Kontrol Tampilan & Workspace Persisten:** Pengatur ukuran teks percakapan (`AA`, `12 px`–`22 px`), tema Gelap/Terang, bookmark, memori, ekspor Markdown/JSON/PDF/Word, dan penyimpanan SQLite lokal (`.data/litert-openui.db`).
+- **Galeri Prompt & Roleplay yang dapat dikelola:** Template dapat dibuat, diedit, dan dihapus; starter Roleplay menggunakan persona tetap agar karakter konsisten.
+- **Perbaikan OpenUI lokal:** Keluaran OpenUI yang tidak valid dapat dinormalisasi, divalidasi, lalu diterapkan tanpa mengirim konten ke layanan eksternal.
 
 ### Mulai Cepat (macOS 1-Klik)
 
@@ -73,8 +75,21 @@ Perintah ini memilih builder otomatis:
 `npm run build:all` membangun aplikasi web Next.js (`next build --webpack`) sekaligus mengompilasi `EduVis On-Device.app` (`macos/build_macos_app.py`).
 
 > **Catatan Aplikasi Native macOS:** `EduVis On-Device.app` menggunakan `WKWebView` dan otomatis membuka tab Chrome Host di background pada `http://127.0.0.1:47832` apabila Chrome Host belum terhubung ke `/api/lan-relay`.
->
-> **Mac Intel:** Jalankan build di Mac Intel untuk menghasilkan paket `x64`; Apple Silicon menghasilkan paket `arm64`. Paket native saat ini memerlukan macOS 13 Ventura atau lebih baru. Aplikasi shell dapat berjalan, tetapi Chrome Built-in On-Device AI tetap bergantung pada dukungan Chrome dan perangkat.
+
+### Build Portable
+
+```bash
+npm ci
+npm run build:portable
+```
+
+Perintah ini membangun paket untuk OS dan arsitektur komputer yang menjalankannya:
+
+- macOS: `.app` dalam ZIP dan DMG unsigned; `arm64` pada Apple Silicon atau `x64` pada Mac Intel.
+- Windows x64: executable portable `.exe`.
+- Linux x64: AppImage portable.
+
+Build macOS memerlukan macOS 13 Ventura atau lebih baru dan harus dijalankan pada Mac dengan arsitektur target. Chrome Built-in On-Device AI mungkin tidak tersedia pada semua perangkat Intel; hal itu bergantung pada dukungan Chrome dan perangkat.
 
 ---
 
@@ -92,6 +107,11 @@ Running AI locally has traditionally meant installing separate model servers, wr
 - **Zero extra AI runtime overhead:** No standalone LLM daemon to compile or manage; running `Start OpenUi-Ondevice.command` turns Chrome into a ready-to-serve inference host.
 - **Cohesive multimodal & language pipeline:** Document profiling (`PDF`, `DOCX`, `XLSX`, `CSV`, code), image analysis (`PromptAPIMultimodalInput`), auto-submit voice dictation, and `LanguageDetector` language alignment work together seamlessly.
 - **One host, many devices via LAN Relay:** Via the HTTPS LAN proxy (`3444`) and 1-click QR Code, lightweight clients like phones or `EduVis On-Device.app` use on-device AI without downloading model weights locally.
+
+### Workspace Tools
+
+- **Manageable Prompt Gallery & Roleplay starters:** Create, edit, and delete templates; roleplay starters use a fixed persona.
+- **Local OpenUI repair:** Normalize and validate malformed OpenUI output before applying the repaired result locally.
 
 ### Quick Start (macOS 1-Click)
 
