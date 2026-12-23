@@ -7,6 +7,7 @@ import {
   isSafeHttpUrl,
 } from "@/lib/artifacts";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { downloadText } from "@/lib/download";
 import { useLocale } from "@/lib/localization";
 import { library } from "@/lib/library";
 import { parseMarkdownBlocks } from "@/lib/markdown-block-parser";
@@ -908,13 +909,7 @@ function MessageRendererInner({
               .toLowerCase()
               .replace(/[^a-z0-9-_]+/g, "-")
               .replace(/^-+|-+$/g, "") || "laporan-eduvis";
-          const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `${safeName}.md`;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          downloadText(markdown, `${safeName}.md`, "text/markdown;charset=utf-8");
         }
       }
     },
@@ -1121,14 +1116,25 @@ function MessageRendererInner({
             <button
               type="button"
               className="ws-btn-outline"
-              onClick={() =>
+              onClick={() => {
+                const repaired = validateOpenUISource(repairDraft);
+                if (repaired.valid) {
+                  setLocalOpenUIRepair({
+                    messageId,
+                    originalSource: openuiInfo.source,
+                    draft: repaired.source,
+                    errors: [],
+                    appliedSource: repaired.source,
+                  });
+                  return;
+                }
                 setLocalOpenUIRepair({
                   messageId,
                   originalSource: openuiInfo.source,
                   draft: repairDraft,
-                  errors: [],
+                  errors: repaired.errors,
                 })
-              }
+              }}
             >
               <RefreshIcon size={13} />
               <span>{translateUi("Perbaiki lokal")}</span>

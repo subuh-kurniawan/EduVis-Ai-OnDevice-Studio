@@ -269,17 +269,28 @@
       }
       let avail = 'unknown';
       try {
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('API check timeout')), 8000)
+        );
+        let availabilityPromise;
         if (typeof api.availability === 'function') {
-          avail = spec.options ? await api.availability(spec.options) : await api.availability();
-          if (String(avail).toLowerCase() === 'unavailable' && spec.options) {
-            const baseAvail = await api.availability();
-            if (String(baseAvail).toLowerCase() !== 'unavailable') {
-              avail = `${baseAvail} (opsi spesifik: unavailable)`;
-            }
-          }
+          availabilityPromise = spec.options ? api.availability(spec.options) : api.availability();
         } else if (typeof api.capabilities === 'function') {
-          const cap = await api.capabilities();
-          avail = cap?.available ?? 'unknown';
+          availabilityPromise = api.capabilities();
+        } else {
+          availabilityPromise = Promise.resolve(null);
+        }
+        const result = await Promise.race([availabilityPromise, timeoutPromise]);
+        if (typeof result === 'string') {
+          avail = result;
+        } else if (result && typeof result === 'object' && result.available !== undefined) {
+          avail = result.available;
+        }
+        if (String(avail).toLowerCase() === 'unavailable' && spec.options && typeof api.availability === 'function') {
+          const baseResult = await Promise.race([api.availability(), timeoutPromise]);
+          if (typeof baseResult === 'string' && String(baseResult).toLowerCase() !== 'unavailable') {
+            avail = `${baseResult} (opsi spesifik: unavailable)`;
+          }
         }
       } catch (e) {
         avail = `error: ${e.message}`;
@@ -301,6 +312,7 @@
       btn.disabled = true;
       pWrap.style.display = 'block';
       note.textContent = 'Memulai inisialisasi / unduhan model...';
+      let session = null;
       try {
         const opts = {
           ...(item.options || {}),
@@ -312,7 +324,7 @@
             });
           }
         };
-        const session = await item.api.create(opts);
+        session = await item.api.create(opts);
         pBar.style.width = '100%';
         note.textContent = 'Berhasil! Model siap dipakai.';
         session?.destroy?.();
@@ -320,6 +332,7 @@
       } catch (e) {
         note.textContent = `Gagal: ${e.message}`;
         btn.disabled = false;
+        try { session?.destroy?.(); } catch { /* ignore */ }
       }
     }
 
@@ -406,7 +419,7 @@
 
       btnRecheck.disabled = false;
 
-      if (!autoDownloadTriggered && new URLSearchParams(location.search).get('autodownload') === '1') {
+      if (!autoDownloadTriggered && new URLSearchParams(location.search).get('autodownload') === '1' && lastResults.length > 0) {
         autoDownloadTriggered = true;
         await downloadMissingModels();
       }

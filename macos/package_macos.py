@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an Apple Silicon macOS app bundle and an unsigned DMG for testing."""
+"""Build a native-architecture macOS app bundle and unsigned DMG for testing."""
 
 from __future__ import annotations
 
@@ -17,17 +17,51 @@ from pathlib import Path, PurePosixPath
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-APP_NAME = "EduVis On-Device"
+APP_NAME = "EduVis Chrome On-Device AI Studio"
 NODE_VERSION = "v24.24.0"
-NODE_ARCHIVE = f"node-{NODE_VERSION}-darwin-arm64.tar.xz"
+HOST_ARCH = platform.machine()
+NODE_ARCH = {"arm64": "arm64", "x86_64": "x64"}.get(HOST_ARCH)
+ARTIFACT_ARCH = {"arm64": "arm64", "x86_64": "x64"}.get(HOST_ARCH)
+NODE_ARCHIVE = f"node-{NODE_VERSION}-darwin-{NODE_ARCH}.tar.xz" if NODE_ARCH else ""
 DIST_DIR = PROJECT_DIR / "dist" / "macos"
 NODE_CACHE_DIR = DIST_DIR / "cache"
-DMG_PATH = DIST_DIR / "EduVis-On-Device-1.0.0-macos-arm64-unsigned-test.dmg"
+DMG_PATH = DIST_DIR / (
+    f"EduVis-Chrome-On-Device-AI-Studio-1.0.0-macos-{ARTIFACT_ARCH}-unsigned-test.dmg"
+)
+ZIP_PATH = DIST_DIR / (
+    f"EduVis-Chrome-On-Device-AI-Studio-1.0.0-macos-{ARTIFACT_ARCH}-unsigned-test.zip"
+)
 
 PYTHON_314_SOURCE = Path("/Library/Frameworks/Python.framework/Versions/3.14")
-PYTHON_311_SOURCE = Path(
-    "/opt/homebrew/opt/python@3.11/Frameworks/Python.framework/Versions/3.11"
+PYTHON_311_CANDIDATES = (
+    Path("/opt/homebrew/opt/python@3.11/Frameworks/Python.framework/Versions/3.11"),
+    Path("/usr/local/opt/python@3.11/Frameworks/Python.framework/Versions/3.11"),
 )
+
+
+def require_architecture(binary: Path, architecture: str) -> None:
+    architectures = run_checked(
+        ["/usr/bin/lipo", "-archs", str(binary)],
+        f"Memeriksa arsitektur {binary.name}",
+    ).split()
+    if architecture not in architectures:
+        raise RuntimeError(
+            f"{binary} tidak menyediakan arsitektur {architecture} "
+            f"(tersedia: {', '.join(architectures)})."
+        )
+
+
+def python_311_source() -> Path:
+    source = next(
+        (candidate for candidate in PYTHON_311_CANDIDATES if candidate.is_dir()),
+        None,
+    )
+    if source is None:
+        expected_paths = "\n".join(str(path) for path in PYTHON_311_CANDIDATES)
+        raise RuntimeError(
+            f"Python 3.11 framework tidak ditemukan. Lokasi yang diperiksa:\n{expected_paths}"
+        )
+    return source
 
 
 def run_checked(command: list[str], label: str, *, env=None) -> str:
@@ -63,9 +97,10 @@ def sha256_file(path: Path) -> str:
 
 
 def ensure_node_runtime() -> Path:
-    node_root = NODE_CACHE_DIR / f"node-{NODE_VERSION}-darwin-arm64"
+    node_root = NODE_CACHE_DIR / f"node-{NODE_VERSION}-darwin-{NODE_ARCH}"
     node_binary = node_root / "bin" / "node"
     if node_binary.is_file():
+        require_architecture(node_binary, HOST_ARCH)
         return node_root
 
     base_url = f"https://nodejs.org/dist/{NODE_VERSION}"
@@ -91,7 +126,7 @@ def ensure_node_runtime() -> Path:
     with tarfile.open(archive_path, "r:xz") as archive:
         for member in archive.getmembers():
             path_parts = PurePosixPath(member.name).parts
-            if not path_parts or path_parts[0] != f"node-{NODE_VERSION}-darwin-arm64":
+            if not path_parts or path_parts[0] != f"node-{NODE_VERSION}-darwin-{NODE_ARCH}":
                 continue
             relative_parts = path_parts[1:]
             if relative_parts == ("bin", "node") or (
@@ -105,6 +140,7 @@ def ensure_node_runtime() -> Path:
 
     if not node_binary.is_file():
         raise RuntimeError("Binary Node.js tidak ditemukan setelah arsip diekstrak.")
+    require_architecture(node_binary, HOST_ARCH)
     return node_root
 
 
@@ -196,10 +232,11 @@ def complete_homebrew_framework(framework_dir: Path, version: str) -> None:
 
 
 def copy_python_runtime(frameworks_dir: Path) -> None:
+    python_311 = python_311_source()
     if not PYTHON_314_SOURCE.is_dir():
         raise RuntimeError(f"Python 3.14 framework tidak ditemukan: {PYTHON_314_SOURCE}")
-    if not PYTHON_311_SOURCE.is_dir():
-        raise RuntimeError(f"Python 3.11 framework tidak ditemukan: {PYTHON_311_SOURCE}")
+    require_architecture(PYTHON_314_SOURCE / "bin" / "python3.14", HOST_ARCH)
+    require_architecture(python_311 / "bin" / "python3.11", HOST_ARCH)
 
     python_314_framework = frameworks_dir / "Python.framework"
     python_311_framework = frameworks_dir / "Python311.framework"
@@ -211,7 +248,7 @@ def copy_python_runtime(frameworks_dir: Path) -> None:
         dirs_exist_ok=True,
     )
     shutil.copytree(
-        PYTHON_311_SOURCE.parents[1],
+        python_311.parents[1],
         python_311_framework,
         symlinks=True,
         dirs_exist_ok=True,
@@ -231,7 +268,7 @@ def copy_python_runtime(frameworks_dir: Path) -> None:
     patch_python_framework(
         python_311_target,
         "3.11",
-        PYTHON_311_SOURCE / "Python",
+        python_311 / "Python",
     )
 
 
@@ -376,10 +413,20 @@ def sign_adhoc(app_bundle: Path) -> None:
 
 
 def build_package() -> None:
-    if sys.platform != "darwin" or platform.machine() != "arm64":
-        raise RuntimeError("Build distribusi ini hanya mendukung macOS Apple Silicon.")
+    if sys.platform != "darwin" or HOST_ARCH not in ("arm64", "x86_64"):
+        raise RuntimeError(
+            f"Build distribusi macOS tidak mendukung arsitektur ini: {HOST_ARCH}."
+        )
 
-    for tool in ("swiftc", "xcrun", "hdiutil", "codesign", "install_name_tool", "otool"):
+    for tool in (
+        "swiftc",
+        "xcrun",
+        "hdiutil",
+        "codesign",
+        "install_name_tool",
+        "otool",
+        "lipo",
+    ):
         if not shutil.which(tool):
             raise RuntimeError(f"Tool build macOS tidak ditemukan: {tool}")
 
@@ -409,18 +456,17 @@ def build_package() -> None:
 
         readme = image_dir / "README-First-Run.txt"
         readme.write_text(
-            """EduVis LiteRT Studio — Apple Silicon (uji unsigned)
+            f"""EduVis Chrome On-Device AI Studio — macOS {ARTIFACT_ARCH} (uji unsigned)
 
 Instalasi:
 1. Seret aplikasi ke folder Applications.
 2. Buka aplikasi. Paket uji ini belum ditandatangani dengan Developer ID.
 3. Jika macOS menolak pembukaan, gunakan klik kanan > Open hanya jika Anda
    mempercayai paket ini.
-4. Pada instalasi baru, impor file .litertlm melalui menu aplikasi atau
-   konfigurasi server LiteRT-LM sebelum memulai chat.
+4. Chrome Built-in On-Device AI adalah backend utama. LiteRT-LM bersifat
+   opsional untuk fallback model lokal.
 
-Model LLM tidak disertakan. Model dan data pengguna disimpan terpisah dari
-aplikasi. Koneksi internet hanya dibutuhkan untuk mengunduh model.
+Model data pengguna disimpan terpisah dari aplikasi.
 """,
             encoding="utf-8",
         )
@@ -444,10 +490,24 @@ aplikasi. Koneksi internet hanya dibutuhkan untuk mengunduh model.
             "Membuat DMG unsigned",
         )
         run_checked(["/usr/bin/hdiutil", "verify", str(DMG_PATH)], "Memverifikasi DMG")
+        run_checked(
+            [
+                "/usr/bin/ditto",
+                "-c",
+                "-k",
+                "--sequesterRsrc",
+                "--keepParent",
+                str(app_bundle),
+                str(ZIP_PATH),
+            ],
+            "Membuat ZIP portable macOS",
+        )
 
     checksum = sha256_file(DMG_PATH)
+    zip_checksum = sha256_file(ZIP_PATH)
     (DIST_DIR / "SHA256SUMS.txt").write_text(
-        f"{checksum}  {DMG_PATH.name}\n",
+        f"{checksum}  {DMG_PATH.name}\n"
+        f"{zip_checksum}  {ZIP_PATH.name}\n",
         encoding="utf-8",
     )
     print(f"[macos-package] DMG siap: {DMG_PATH}", flush=True)

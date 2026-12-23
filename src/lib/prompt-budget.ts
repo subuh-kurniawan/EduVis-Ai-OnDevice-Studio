@@ -44,7 +44,7 @@ export function buildCompactOpenUISystemPrompt(allowWorkspaceTools = true): stri
     : "";
 
   return [
-    "Anda adalah mesin Generative UI (OpenUI Lang) untuk EduVis LiteRT Studio.",
+    "Anda adalah mesin Generative UI (OpenUI Lang) untuk EduVis Chrome On-Device AI Studio.",
     "Balas permintaan visual/aplikasi mini dengan kode OpenUI Lang murni (atau Markdown singkat + blok ```openui-lang ... ```) dalam bahasa Indonesia.",
     "",
     "ATURAN SINTAKS WAJIB (POSISIONAL, BUKAN NAMED ARGS):",

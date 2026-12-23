@@ -598,6 +598,8 @@ final class AppDelegate: NSObject,
 {
     private var window: NSWindow!
     private var webView: WKWebView!
+    private var popupWindows: [NSWindow] = []
+    private var lastFindQuery = ""
     private var splashView: NSVisualEffectView!
     private var splashStatusLabel: NSTextField!
     private var splashProgress: NSProgressIndicator!
@@ -699,8 +701,8 @@ final class AppDelegate: NSObject,
             ? frameworksURL
                 .appendingPathComponent("Python.framework/Versions/3.14/bin/python3.14").path
             : ((info["LiteRTPythonExecutable"] as? String) ?? "/usr/bin/python3")
-        self.webPort = (info["LiteRTWebPort"] as? Int) ?? 47831
-        self.httpsPort = (info["LiteRTHttpsPort"] as? Int) ?? 3443
+        self.webPort = (info["LiteRTWebPort"] as? Int) ?? 47832
+        self.httpsPort = (info["LiteRTHttpsPort"] as? Int) ?? 3444
         super.init()
     }
 
@@ -843,8 +845,8 @@ final class AppDelegate: NSObject,
         let mainMenu = NSMenu()
 
         let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu(title: "EduVis LiteRT Studio")
-        appMenu.addItem(withTitle: "Tentang EduVis LiteRT Studio", action: #selector(showAbout), keyEquivalent: "")
+        let appMenu = NSMenu(title: "EduVis Chrome On-Device AI Studio")
+        appMenu.addItem(withTitle: "Tentang EduVis Chrome On-Device AI Studio", action: #selector(showAbout), keyEquivalent: "")
         appMenu.addItem(.separator())
         if portableBundle {
             let importModelItem = appMenu.addItem(
@@ -859,8 +861,8 @@ final class AppDelegate: NSObject,
         appMenu.addItem(withTitle: "Tangkap Area Layar → Vision...", action: #selector(captureScreenToVision), keyEquivalent: "S")
         appMenu.addItem(withTitle: "Bagikan Jaringan & QR Code...", action: #selector(openLanSharePanel), keyEquivalent: "l")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Sembunyikan EduVis LiteRT Studio", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Keluar EduVis LiteRT Studio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Sembunyikan EduVis Chrome On-Device AI Studio", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Keluar EduVis Chrome On-Device AI Studio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
@@ -889,12 +891,18 @@ final class AppDelegate: NSObject,
         let viewMenuItem = NSMenuItem()
         let viewMenu = NSMenu(title: "Tampilan")
         viewMenu.addItem(withTitle: "Muat Ulang", action: #selector(reloadWebView), keyEquivalent: "r")
+        viewMenu.addItem(withTitle: "Temukan di Halaman...", action: #selector(triggerFindInPage), keyEquivalent: "f")
         viewMenu.addItem(.separator())
         viewMenu.addItem(withTitle: "Perbesar", action: #selector(zoomIn), keyEquivalent: "+")
         viewMenu.addItem(withTitle: "Perkecil", action: #selector(zoomOut), keyEquivalent: "-")
         viewMenu.addItem(withTitle: "Ukuran Asli", action: #selector(zoomReset), keyEquivalent: "0")
         viewMenu.addItem(.separator())
-        viewMenu.addItem(withTitle: "Layar Penuh", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        let fullScreenItem = viewMenu.addItem(
+            withTitle: "Layar Penuh",
+            action: #selector(NSWindow.toggleFullScreen(_:)),
+            keyEquivalent: "f"
+        )
+        fullScreenItem.keyEquivalentModifierMask = [.command, .control]
         viewMenuItem.submenu = viewMenu
         mainMenu.addItem(viewMenuItem)
 
@@ -913,7 +921,7 @@ final class AppDelegate: NSObject,
     private func setupStatusBarItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "EduVis LiteRT Studio")
+            button.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "EduVis Chrome On-Device AI Studio")
         }
         let menu = NSMenu()
         menu.delegate = self
@@ -952,7 +960,7 @@ final class AppDelegate: NSObject,
         )
         statusMenuStopItem?.target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Tampilkan EduVis LiteRT Studio", action: #selector(showMainWindow), keyEquivalent: "")
+        menu.addItem(withTitle: "Tampilkan EduVis Chrome On-Device AI Studio", action: #selector(showMainWindow), keyEquivalent: "")
         if portableBundle {
             let importModelItem = menu.addItem(
                 withTitle: "Impor Model LiteRT-LM...",
@@ -973,7 +981,7 @@ final class AppDelegate: NSObject,
         menu.addItem(withTitle: "Bagikan LAN & QR Code...", action: #selector(openLanSharePanel), keyEquivalent: "")
         menu.addItem(withTitle: "Buka di Browser", action: #selector(openInDefaultBrowser), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Keluar EduVis LiteRT Studio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Keluar EduVis Chrome On-Device AI Studio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
     }
@@ -1039,11 +1047,12 @@ final class AppDelegate: NSObject,
             backing: .buffered,
             defer: false
         )
-        win.title = "EduVis LiteRT Studio"
-        win.titleVisibility = .hidden
+        win.title = "EduVis Chrome On-Device AI Studio"
+        win.titleVisibility = .visible
         win.titlebarAppearsTransparent = true
-        win.toolbarStyle = .unified
-        win.isMovableByWindowBackground = true
+        win.toolbarStyle = .unifiedCompact
+        win.isMovableByWindowBackground = false
+        win.appearance = NSApp.effectiveAppearance
         win.minSize = NSSize(width: 920, height: 620)
         win.delegate = self
         win.center()
@@ -1074,7 +1083,7 @@ final class AppDelegate: NSObject,
         self.headerStatusDot = dot
 
         let statusLbl = NSTextField(labelWithString: "Menyiapkan LiteRT-LM...")
-        statusLbl.font = .monospacedSystemFont(ofSize: 11.5, weight: .medium)
+        statusLbl.font = .systemFont(ofSize: 12, weight: .medium)
         statusLbl.textColor = .secondaryLabelColor
         statusLbl.maximumNumberOfLines = 1
         statusLbl.lineBreakMode = .byTruncatingTail
@@ -1104,7 +1113,7 @@ final class AppDelegate: NSObject,
         centerBadge.translatesAutoresizingMaskIntoConstraints = false
         self.headerCenterBadge = centerBadge
 
-        let brandText = NSTextField(labelWithString: "✦ EduVis LiteRT Studio")
+        let brandText = NSTextField(labelWithString: "✦ EduVis Chrome On-Device AI Studio")
         brandText.font = .systemFont(ofSize: 12, weight: .semibold)
         brandText.textColor = .labelColor
         brandText.translatesAutoresizingMaskIntoConstraints = false
@@ -1213,6 +1222,19 @@ final class AppDelegate: NSObject,
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(self, name: "litertNative")
+        let printShimScript = WKUserScript(
+            source: """
+            (() => {
+              const bridge = window.webkit?.messageHandlers?.litertNative;
+              if (bridge) {
+                window.print = () => bridge.postMessage({ action: 'printPdf' });
+              }
+            })();
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        config.userContentController.addUserScript(printShimScript)
 
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.translatesAutoresizingMaskIntoConstraints = false
@@ -1284,7 +1306,7 @@ final class AppDelegate: NSObject,
             item.label = "Status"
         case MainToolbarItemID.brand:
             item.view = toolbarBrandView
-            item.label = "EduVis LiteRT Studio"
+            item.label = "EduVis Chrome On-Device AI Studio"
         case MainToolbarItemID.actions:
             item.view = toolbarActionsView
             item.label = "Aksi"
@@ -1299,9 +1321,8 @@ final class AppDelegate: NSObject,
     }
 
     private func updateAdaptiveTitlebarLayout(width: CGFloat) {
-        // Hide center brand badge smoothly before it can collide with left/right glass pills
-        let showCenter = width >= 980
-        headerCenterBadge?.isHidden = !showCenter
+        // macOS native title remains the primary identity; hide the duplicated brand pill.
+        headerCenterBadge?.isHidden = true
     }
 
     private func buildLiquidGlassSplashView() -> NSVisualEffectView {
@@ -1369,7 +1390,7 @@ final class AppDelegate: NSObject,
 
         let titleLbl = NSTextField(labelWithString: "")
         titleLbl.attributedStringValue = NSAttributedString(
-            string: "EduVis LiteRT Studio",
+            string: "EduVis Chrome On-Device AI Studio",
             attributes: [
                 .font: NSFont.systemFont(ofSize: 23, weight: .bold),
                 .foregroundColor: NSColor.labelColor,
@@ -1715,7 +1736,7 @@ final class AppDelegate: NSObject,
         if portableBundle {
             let appSupport = FileManager.default
                 .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("EduVis LiteRT Studio", isDirectory: true)
+                .appendingPathComponent("EduVis Chrome On-Device AI Studio", isDirectory: true)
             do {
                 try FileManager.default.createDirectory(
                     at: appSupport,
@@ -1745,7 +1766,7 @@ final class AppDelegate: NSObject,
             ]
             guard requiredPaths.allSatisfy({ FileManager.default.isExecutableFile(atPath: $0) || FileManager.default.fileExists(atPath: $0) }) else {
                 splashStatusLabel.stringValue =
-                    "Runtime paket tidak lengkap. Instal ulang EduVis LiteRT Studio."
+                    "Runtime paket tidak lengkap. Instal ulang EduVis Chrome On-Device AI Studio."
                 return false
             }
 
@@ -1807,14 +1828,14 @@ final class AppDelegate: NSObject,
         if lower.contains("litert-lm") || lower.contains("litert_lm") {
             return "Menghubungkan engine LiteRT-LM..."
         }
-        if lower.contains("https") || lower.contains("3443") {
+        if lower.contains("https") || lower.contains("3444") {
             return "Mengaktifkan proxy HTTPS LAN..."
         }
         if lower.contains("next.js") || lower.contains("next start") || lower.contains("next dev") || lower.contains("menjalankan litert studio") {
             return "Menyalakan server workspace..."
         }
         if lower.contains("ready in") || lower.contains("local:") || lower.contains("network:") {
-            return "Memuat antarmuka EduVis LiteRT Studio..."
+            return "Memuat antarmuka EduVis Chrome On-Device AI Studio..."
         }
         if lower.contains("error") || lower.contains("gagal") || lower.contains("exception") {
             return raw
@@ -2045,7 +2066,7 @@ final class AppDelegate: NSObject,
             backing: .buffered,
             defer: false
         )
-        panel.title = "Status Layanan EduVis LiteRT Studio"
+        panel.title = "Status Layanan EduVis Chrome On-Device AI Studio"
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
@@ -2330,10 +2351,10 @@ final class AppDelegate: NSObject,
 
     private func launcherStatusDescription() -> String {
         if backendProcess?.isRunning == true {
-            return "Berjalan · dikelola EduVis LiteRT Studio"
+            return "Berjalan · dikelola EduVis Chrome On-Device AI Studio"
         }
         if hasManagedLauncher {
-            return "Berhenti · dikelola EduVis LiteRT Studio"
+            return "Berhenti · dikelola EduVis Chrome On-Device AI Studio"
         }
         return "Tidak dikelola oleh aplikasi"
     }
@@ -2440,7 +2461,7 @@ final class AppDelegate: NSObject,
         """
         webView.evaluateJavaScript(script) { _, error in
             if let error {
-                NSLog("[EduVis LiteRT Studio] Mode hint sync failed: %@", String(describing: error))
+                NSLog("[EduVis Chrome On-Device AI Studio] Mode hint sync failed: %@", String(describing: error))
             }
         }
     }
@@ -2492,14 +2513,103 @@ final class AppDelegate: NSObject,
 
     func webView(
         _ webView: WKWebView,
+        runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor () -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "EduVis Chrome On-Device AI Studio"
+        alert.informativeText = message
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "OK")
+        alert.beginSheetModal(for: webView.window ?? window) { _ in
+            completionHandler()
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor (Bool) -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "EduVis Chrome On-Device AI Studio"
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Batal")
+        alert.beginSheetModal(for: webView.window ?? window) { response in
+            completionHandler(response == .alertFirstButtonReturn)
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptTextInputPanelWithPrompt prompt: String,
+        defaultText: String?,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor (String?) -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = "EduVis Chrome On-Device AI Studio"
+        alert.informativeText = prompt
+        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        input.stringValue = defaultText ?? ""
+        alert.accessoryView = input
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Batal")
+        alert.beginSheetModal(for: webView.window ?? window) { response in
+            completionHandler(response == .alertFirstButtonReturn ? input.stringValue : nil)
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
         createWebViewWith configuration: WKWebViewConfiguration,
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        if let url = navigationAction.request.url {
+        if let url = navigationAction.request.url,
+           let scheme = url.scheme?.lowercased(),
+           (scheme == "http" || scheme == "https"),
+           url.host != "127.0.0.1",
+           url.host != "localhost" {
             NSWorkspace.shared.open(url)
+            return nil
         }
-        return nil
+
+        let width = windowFeatures.width?.doubleValue ?? 920
+        let height = windowFeatures.height?.doubleValue ?? 680
+        let popupWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: max(480, width), height: max(360, height)),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        popupWindow.title = navigationAction.request.url?.lastPathComponent.isEmpty == false
+            ? (navigationAction.request.url?.lastPathComponent ?? "EduVis Chrome On-Device AI Studio")
+            : "EduVis Chrome On-Device AI Studio"
+        popupWindow.isReleasedWhenClosed = false
+        let popupWebView = WKWebView(frame: popupWindow.contentView?.bounds ?? .zero, configuration: configuration)
+        popupWebView.autoresizingMask = [.width, .height]
+        popupWebView.uiDelegate = self
+        popupWebView.navigationDelegate = self
+        popupWindow.contentView = popupWebView
+        popupWindow.center()
+        popupWindow.makeKeyAndOrderFront(nil)
+        popupWindows.append(popupWindow)
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: popupWindow,
+            queue: .main
+        ) { [weak self, weak popupWindow] _ in
+            Task { @MainActor [weak self, weak popupWindow] in
+                guard let self, let popupWindow else { return }
+                self.popupWindows.removeAll { $0 === popupWindow }
+            }
+        }
+        return popupWebView
     }
 
     func webView(
@@ -2566,7 +2676,7 @@ final class AppDelegate: NSObject,
             backing: .buffered,
             defer: false
         )
-        panel.title = "Bagikan EduVis LiteRT Studio via Wi-Fi / LAN"
+        panel.title = "Bagikan EduVis Chrome On-Device AI Studio via Wi-Fi / LAN"
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
@@ -2764,7 +2874,7 @@ final class AppDelegate: NSObject,
         lanOpenButton?.isEnabled = canShare
         if !lanHttpsAvailable {
             lanHintLabel?.stringValue =
-                "HTTPS LAN belum aktif. Tutup dan jalankan ulang EduVis LiteRT Studio; tautan HTTP tidak ditampilkan agar kamera HP tetap aman."
+                "HTTPS LAN belum aktif. Tutup dan jalankan ulang EduVis Chrome On-Device AI Studio; tautan HTTP tidak ditampilkan agar kamera HP tetap aman."
         } else if lanAddresses.isEmpty {
             lanHintLabel?.stringValue = "Tidak ada alamat Wi-Fi/LAN aktif untuk dibagikan."
         } else {
@@ -2812,13 +2922,13 @@ final class AppDelegate: NSObject,
             openQuickAskPanel()
         } else if action == "modeChanged" || action == "modeHintChanged" {
             guard let mode = body["mode"] as? String else {
-                NSLog("[EduVis LiteRT Studio] Mode hint update did not include a mode.")
+                NSLog("[EduVis Chrome On-Device AI Studio] Mode hint update did not include a mode.")
                 return
             }
             updateNativeModeHint(mode)
         } else if action == "conversationFontSizeChanged" {
             guard let size = (body["size"] as? NSNumber)?.intValue else {
-                NSLog("[EduVis LiteRT Studio] Conversation font size update did not include a valid size.")
+                NSLog("[EduVis Chrome On-Device AI Studio] Conversation font size update did not include a valid size.")
                 return
             }
             updateNativeConversationFontSize(size)
@@ -2835,6 +2945,36 @@ final class AppDelegate: NSObject,
             startNativeSpeechRecognition(localeIdentifier: lang)
         } else if action == "stopNativeSpeech" {
             stopNativeSpeechRecognition(autoSubmit: true)
+        } else if action == "saveFile" {
+            let filename = (body["filename"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let safeName = (filename?.isEmpty == false ? filename! : "unduhan-litert.txt")
+                .replacingOccurrences(of: "/", with: "-")
+            if let base64 = body["base64"] as? String,
+               let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) {
+                saveDataWithPanel(data: data, suggestedFilename: safeName)
+            } else if let text = body["text"] as? String,
+                      let data = text.data(using: .utf8) {
+                saveDataWithPanel(data: data, suggestedFilename: safeName)
+            }
+        }
+    }
+
+    private func saveDataWithPanel(data: Data, suggestedFilename: String) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = suggestedFilename
+        panel.canCreateDirectories = true
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let destURL = panel.url else { return }
+            do {
+                try data.write(to: destURL, options: .atomic)
+            } catch {
+                Task { @MainActor [weak self] in
+                    self?.presentError(
+                        title: "Gagal menyimpan file",
+                        message: error.localizedDescription
+                    )
+                }
+            }
         }
     }
 
@@ -3062,14 +3202,14 @@ final class AppDelegate: NSObject,
             "window.dispatchEvent(new CustomEvent('litert-native-font-size-change', { detail: { size: \(size) } }));"
         ) { _, error in
             if let error = error {
-                NSLog("[EduVis LiteRT Studio] Native font size update failed: %@", String(describing: error))
+                NSLog("[EduVis Chrome On-Device AI Studio] Native font size update failed: %@", String(describing: error))
             }
         }
     }
 
     private func updateNativeConversationFontSize(_ size: Int) {
         guard (12...22).contains(size) else {
-            NSLog("[EduVis LiteRT Studio] Ignoring out-of-range conversation font size: %d", size)
+            NSLog("[EduVis Chrome On-Device AI Studio] Ignoring out-of-range conversation font size: %d", size)
             return
         }
         currentConversationFontSize = size
@@ -3087,7 +3227,7 @@ final class AppDelegate: NSObject,
     private func resetNativeSession() {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Hapus seluruh database EduVis LiteRT Studio?"
+        alert.messageText = "Hapus seluruh database EduVis Chrome On-Device AI Studio?"
         alert.informativeText = "Sebagai aplikasi native, tindakan ini akan menghapus semua percakapan dan pesan dari semua sesi browser. Tindakan ini tidak dapat dibatalkan."
         alert.addButton(withTitle: "Hapus Sesi")
         alert.addButton(withTitle: "Batal")
@@ -3105,7 +3245,7 @@ final class AppDelegate: NSObject,
           .catch((error) => alert(error.message));
         """) { _, error in
             if let error = error {
-                NSLog("[EduVis LiteRT Studio] Native session reset failed: %@", String(describing: error))
+                NSLog("[EduVis Chrome On-Device AI Studio] Native session reset failed: %@", String(describing: error))
             }
         }
     }
@@ -3209,7 +3349,7 @@ final class AppDelegate: NSObject,
             backing: .buffered,
             defer: false
         )
-        panel.title = "Quick Ask · EduVis LiteRT Studio"
+        panel.title = "Quick Ask · EduVis Chrome On-Device AI Studio"
         panel.isMovableByWindowBackground = true
         panel.isFloatingPanel = true
         panel.level = .floating
@@ -3533,6 +3673,28 @@ final class AppDelegate: NSObject,
 
     // MARK: - Actions
 
+    @objc private func triggerFindInPage() {
+        let alert = NSAlert()
+        alert.messageText = "Temukan di Halaman"
+        alert.informativeText = "Masukkan kata atau frasa yang ingin dicari:"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        field.stringValue = lastFindQuery
+        field.placeholderString = "Kata kunci..."
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Cari")
+        alert.addButton(withTitle: "Tutup")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn else { return }
+            let query = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.lastFindQuery = query
+            guard !query.isEmpty else { return }
+            let findConfig = WKFindConfiguration()
+            findConfig.caseSensitive = false
+            findConfig.wraps = true
+            self.webView.find(query, configuration: findConfig) { _ in }
+        }
+    }
+
     @objc private func triggerWebCommandPalette() {
         let js = """
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
@@ -3571,9 +3733,9 @@ final class AppDelegate: NSObject,
 
     @objc private func showAbout() {
         let alert = NSAlert()
-        alert.messageText = "EduVis LiteRT Studio · Liquid Glass (Native macOS)"
+        alert.messageText = "EduVis Chrome On-Device AI Studio · Liquid Glass (Native macOS)"
         alert.informativeText =
-            "EduVis LiteRT Studio adalah workspace AI 100% lokal berbasis LiteRT-LM & OpenUI dengan Generative UI, Mermaid/HTML/Chart Auto-Renderer, OCR/PDF/Word/Excel, Multi-Agent Council, Gemini Live Voice+Vision + TTS Lokal, serta berbagi jaringan LAN + QR Code.\n\nDeveloper: Subuh Kurniawan\nGitHub: https://github.com/subuh-kurniawan"
+            "EduVis Chrome On-Device AI Studio adalah workspace AI 100% lokal berbasis LiteRT-LM & OpenUI dengan Generative UI, Mermaid/HTML/Chart Auto-Renderer, OCR/PDF/Word/Excel, Multi-Agent Council, Gemini Live Voice+Vision + TTS Lokal, serta berbagi jaringan LAN + QR Code.\n\nDeveloper: Subuh Kurniawan\nGitHub: https://github.com/subuh-kurniawan"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Tutup")
         alert.addButton(withTitle: "Buka GitHub")

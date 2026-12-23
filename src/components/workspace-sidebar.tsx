@@ -222,7 +222,7 @@ export function WorkspaceSidebar({
                 style={{ width: 28, height: 28, objectFit: "cover", display: "block" }}
               />
             </div>
-            <span className="ws-brand__name">{translateUi("EduVis LiteRT Studio")}</span>
+            <span className="ws-brand__name">{translateUi("EduVis Chrome On-Device AI Studio")}</span>
           </div>
           <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
             <button

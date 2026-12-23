@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
     shortcut?: string;
     category?: string;
     mode?: ChatMode;
+    personaId?: string;
     template?: string;
   };
   try {
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
     shortcut: shortcut.slice(0, 32),
     category: typeof body.category === "string" ? body.category.slice(0, 32) : undefined,
     mode: validMode,
+    personaId: typeof body.personaId === "string" ? body.personaId : undefined,
     template: template.slice(0, 2000),
   });
   return setBrowserSessionCookie(Response.json({ prompt }, { status: 201 }), session.id);

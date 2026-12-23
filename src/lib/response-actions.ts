@@ -1,5 +1,7 @@
 import type { ChatMode } from "./types";
 
+import { downloadText } from "./download";
+
 export interface ResponseTransformPreset {
   id: string;
   label: string;
@@ -116,13 +118,7 @@ export function downloadSingleResponseFile(
       .slice(0, 48) || "respon-ai";
 
   if (format === "md") {
-    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${safeBase}.md`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(content, `${safeBase}.md`, "text/markdown;charset=utf-8");
     return;
   }
 
@@ -143,17 +139,11 @@ export function downloadSingleResponseFile(
 <body>
   <header>
     <h1>${escapeHtml(titleHint)}</h1>
-    <p>Diekspor dari EduVis LiteRT Studio · ${new Date().toLocaleString("id-ID")}</p>
+    <p>Diekspor dari EduVis Chrome On-Device AI Studio · ${new Date().toLocaleString("id-ID")}</p>
   </header>
   <pre>${escapeHtml(content)}</pre>
 </body>
 </html>`;
 
-  const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${safeBase}.html`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadText(htmlDoc, `${safeBase}.html`, "text/html;charset=utf-8");
 }

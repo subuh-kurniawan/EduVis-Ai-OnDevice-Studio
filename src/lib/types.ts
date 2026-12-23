@@ -91,6 +91,7 @@ export interface PromptTemplate {
   shortcut: string;
   category: string;
   mode?: ChatMode;
+  personaId?: string;
   template: string;
   createdAt: number;
   updatedAt: number;
@@ -235,4 +236,157 @@ export interface MiniAppItem {
   sourceMessageId?: string;
   createdAt: number;
   updatedAt: number;
+}
+
+/*─────────────────────────────────────────────────────────────────────────────
+  Chrome Built-in AI Model Manager (Fitur 1)
+─────────────────────────────────────────────────────────────────────────────*/
+export type ChromeModelStatus =
+  | "not-installed"
+  | "downloading"
+  | "ready"
+  | "error"
+  | "updating";
+
+export interface ChromeOnDeviceModel {
+  id: string;
+  name: string;
+  displayName: string;
+  version?: string;
+  sizeBytes?: number;
+  status: ChromeModelStatus;
+  progress?: number; // 0-100
+  capabilities: string[]; // e.g. ["text", "image", "audio"]
+  minChromeVersion?: number;
+  enabledFlags?: string[];
+  lastCheckedAt: number;
+  errorMessage?: string;
+  autoDownload?: boolean;
+}
+
+/*─────────────────────────────────────────────────────────────────────────────
+  Offline Vector RAG (Fitur 2)
+─────────────────────────────────────────────────────────────────────────────*/
+export interface VectorDocument {
+  id: string;
+  ownerId: string;
+  threadId?: string | null;
+  title: string;
+  content: string;
+  mimeType: string;
+  chunkCount: number;
+  charCount: number;
+  embeddingModel: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface VectorChunk {
+  id: string;
+  documentId: string;
+  chunkIndex: number;
+  text: string;
+  embedding: Float32Array | number[];
+  tokenCount?: number;
+  createdAt: number;
+}
+
+export interface VectorSearchResult {
+  chunk: VectorChunk;
+  document: VectorDocument;
+  score: number; // cosine similarity 0-1
+}
+
+export interface VectorSearchOptions {
+  query?: string;
+  ownerId?: string;
+  threadId?: string | null;
+  topK?: number;
+  minScore?: number;
+  embeddingModel?: string;
+}
+
+/*─────────────────────────────────────────────────────────────────────────────
+  Autonomous Agent Chain (Fitur 3)
+─────────────────────────────────────────────────────────────────────────────*/
+export type AgentChainStep =
+  | "planner"
+  | "builder"
+  | "reviewer"
+  | "executor"
+  | "finalizer";
+
+export interface AgentChainExecution {
+  id: string;
+  ownerId: string;
+  threadId?: string | null;
+  topic: string;
+  status: "pending" | "running" | "completed" | "failed" | "cancelled";
+  currentStep: AgentChainStep;
+  stepsCompleted: AgentChainStep[];
+  maxIterations: number;
+  currentIteration: number;
+  inputPrompt: string;
+  planOutput?: string;
+  draftOutput?: string;
+  reviewOutput?: string;
+  finalOutput?: string;
+  errors: string[];
+  startedAt: number;
+  completedAt?: number;
+  iterations: AgentChainIteration[];
+}
+
+export interface AgentChainIteration {
+  iteration: number;
+  step: AgentChainStep;
+  prompt: string;
+  output: string;
+  tokenUsage: number;
+  durationMs: number;
+  success: boolean;
+  error?: string;
+}
+
+/*─────────────────────────────────────────────────────────────────────────────
+  LAN Peer-to-Peer AI Mesh (Fitur 5)
+─────────────────────────────────────────────────────────────────────────────*/
+export type MeshNodeStatus = "online" | "offline" | "busy" | "unreachable";
+
+export interface MeshNode {
+  id: string;
+  name: string;
+  deviceId: string;
+  ipAddress: string;
+  port: number;
+  status: MeshNodeStatus;
+  capabilities: string[]; // e.g. ["chrome-ai", "local-tts", "vector-rag"]
+  models: string[]; // available model IDs
+  lastSeen: number;
+  latencyMs: number | null;
+  isHost: boolean; // can relay jobs to other peers
+  maxConcurrentJobs: number;
+  currentJobs: number;
+}
+
+export interface MeshJob {
+  id: string;
+  requesterId: string;
+  assigneeId?: string;
+  type: "inference" | "embedding" | "tts" | "stt" | "vision";
+  payload: Record<string, unknown>;
+  status: "pending" | "assigned" | "running" | "completed" | "failed" | "timeout";
+  result?: unknown;
+  error?: string;
+  createdAt: number;
+  startedAt?: number;
+  completedAt?: number;
+  timeoutMs: number;
+}
+
+export interface MeshDiscoveryConfig {
+  broadcastPort: number;
+  heartbeatIntervalMs: number;
+  peerTimeoutMs: number;
+  maxPeers: number;
 }

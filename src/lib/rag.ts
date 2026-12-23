@@ -1,4 +1,5 @@
 import zlib from "node:zlib";
+import type { VectorSearchResult } from "./types";
 
 export interface DocumentChunk {
   index: number;
@@ -609,4 +610,41 @@ export function extractBasicPdfText(buffer: Buffer): string {
   }
 
   return matches.join(" ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Merges lexical BM25 RAG hits with semantic/vector search results into a unified ranked list.
+ */
+export function mergeVectorRagHits(
+  lexicalHits: RagHit[],
+  vectorResults: VectorSearchResult[],
+  limit = 6,
+): RagHit[] {
+  const merged = new Map<string, RagHit>();
+
+  for (const hit of lexicalHits) {
+    const key = `${hit.docId}:${hit.chunkIndex}`;
+    merged.set(key, { ...hit });
+  }
+
+  for (const vr of vectorResults) {
+    const key = `${vr.document.id}:${vr.chunk.chunkIndex}`;
+    const vectorScore = Math.max(0, Math.min(1, vr.score)) * 10;
+    const existing = merged.get(key);
+    if (existing) {
+      existing.score += vectorScore;
+    } else {
+      merged.set(key, {
+        docId: vr.document.id,
+        docName: vr.document.title,
+        chunkIndex: vr.chunk.chunkIndex,
+        score: vectorScore,
+        snippet: vr.chunk.text.slice(0, 420),
+      });
+    }
+  }
+
+  return Array.from(merged.values())
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
 }

@@ -195,7 +195,7 @@ export function exportThreadAsMarkdown(
   const lines: string[] = [
     `# ${title}`,
     "",
-    `_Diekspor dari EduVis LiteRT Studio pada ${new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeStyle: "short" }).format(new Date())}_`,
+    `_Diekspor dari EduVis Chrome On-Device AI Studio pada ${new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeStyle: "short" }).format(new Date())}_`,
     "",
     "---",
     "",

@@ -610,6 +610,33 @@ function repairSchemaArgs(source: string): string {
     if (!paramsMeta || paramsMeta.length === 0) return initialArgs;
 
     let args = initialArgs;
+
+    // Card positional/named arguments from smaller models are sometimes swapped:
+    // Card([children], "Uji Pemahaman Deskripsi Visual") -> Card([children], "soft")
+    // Card("Judul", "Uji Pemahaman Deskripsi Visual") -> Card([Text("Judul")], "soft")
+    if (compName === "Card" && args.length >= 2) {
+      const first = args[0]!.trim();
+      const second = args[1]!.trim();
+      const secondLit = parseLiteralArg(second);
+      if (
+        secondLit?.kind === "string" &&
+        !["outline", "soft"].includes(secondLit.value.trim().toLowerCase())
+      ) {
+        if (
+          first.startsWith("[") ||
+          /^[A-Z][A-Za-z0-9_]*\s*\(/.test(first) ||
+          isChildIdentifier(first)
+        ) {
+          args = [first, '"soft"', ...args.slice(2)];
+        } else {
+          const firstLit = parseLiteralArg(first);
+          if (firstLit?.kind === "string") {
+            args = [`[Title(${first})]`, '"soft"', ...args.slice(2)];
+          }
+        }
+      }
+    }
+
     if (paramsMeta[0]?.name === "children" && paramsMeta[0]?.isArray && args.length >= 1) {
       const first = args[0]!.trim();
       if (!first.startsWith("[")) {

@@ -1,4 +1,6 @@
 export class LiteRTLMUnavailableError extends Error {}
+import { tolerantLocalFetch } from "./tolerant-fetch";
+
 export class LiteRTQueueFullError extends Error {}
 
 interface QueueWaiter {
@@ -230,7 +232,7 @@ export class LiteRTModelProbeCache {
       return existingInFlight;
     }
 
-    const fetchFn = options.fetchImpl ?? fetch;
+    const fetchFn = options.fetchImpl ?? tolerantLocalFetch;
     const runProbe = async (): Promise<{ models: string[]; latencyMs: number }> => {
       const start = performance.now();
       let response: Response;

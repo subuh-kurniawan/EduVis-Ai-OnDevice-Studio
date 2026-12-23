@@ -9,7 +9,7 @@
 
 ### Ringkasan
 
-**EduVis On-Device** (`EduVis-Ai-OnDevice-Studio`) adalah workspace AI 100% lokal yang menjadikan **Chrome Built-in On-Device AI** (`window.LanguageModel` Gemini Nano / Gemma 4, `PromptAPIMultimodalInput`, `Summarizer`, `Writer`, dan `LanguageDetector`) sebagai mesin inferensi utama langsung di browser. Melalui **Chrome Host LAN Relay** (`/api/lan-relay`) dan proxy **HTTPS LAN** (port `3443`), satu Mac dengan Chrome Host dapat membagikan kemampuan AI on-device beserta QR Code ke aplikasi native macOS (`EduVis On-Device.app`), HP Android, iPhone, dan tablet di jaringan Wi-Fi yang sama.
+**EduVis On-Device** (`EduVis-Ai-OnDevice-Studio`) adalah workspace AI 100% lokal yang menjadikan **Chrome Built-in On-Device AI** (`window.LanguageModel` Gemini Nano / Gemma 4, `PromptAPIMultimodalInput`, `Summarizer`, `Writer`, dan `LanguageDetector`) sebagai mesin inferensi utama langsung di browser. Melalui **Chrome Host LAN Relay** (`/api/lan-relay`) dan proxy **HTTPS LAN** (port `3444`), satu Mac dengan Chrome Host dapat membagikan kemampuan AI on-device beserta QR Code ke aplikasi native macOS (`EduVis On-Device.app`), HP Android, iPhone, dan tablet di jaringan Wi-Fi yang sama.
 
 ### Mengapa Backend Chrome On-Device AI?
 
@@ -18,14 +18,14 @@ Selama ini, menjalankan AI lokal sering menuntut kompromi yang melelahkan: memas
 - **Kedaulatan data penuh tanpa biaya token:** Seluruh prompt, dokumen sensitif, gambar, dan riwayat percakapan diproses di perangkat atau jaringan Wi-Fi Anda sendiri—tanpa API key berbayar dan tanpa mengirim data ke cloud.
 - **Nol friksi instalasi runtime AI:** Tidak perlu server LLM eksternal untuk memulai; cukup jalankan `Start OpenUi-Ondevice.command` dan Chrome langsung menjadi host inferensi siap pakai.
 - **Multimodal & kesadaran bahasa menyatu:** Pembacaan dokumen (`PDF`, `DOCX`, `XLSX`, `CSV`, kode), analisis gambar (`PromptAPIMultimodalInput`), dikte suara auto-submit, dan deteksi bahasa (`LanguageDetector`) berjalan dalam satu alur berlatensi rendah.
-- **Satu host untuk banyak perangkat (LAN Relay):** Lewat proxy HTTPS (`3443`) dan QR Code 1-klik, perangkat klien ringan seperti HP atau `EduVis On-Device.app` ikut menikmati AI on-device tanpa mengunduh bobot model sendiri.
+- **Satu host untuk banyak perangkat (LAN Relay):** Lewat proxy HTTPS (`3444`) dan QR Code 1-klik, perangkat klien ringan seperti HP atau `EduVis On-Device.app` ikut menikmati AI on-device tanpa mengunduh bobot model sendiri.
 
 ### Fitur Utama
 
 - **Mode Kerja Lengkap:** `GenUI` (Generative UI interaktif berbasis OpenUI), `Chat`, `Agent` (alat lokal: kalkulator, profiler data, inspeksi dokumen), `Tim Agen` (Perencana → Eksekutor → Peninjau), `Arena`, dan `Live` (percakapan suara/vision).
 - **Analisis File & Gambar Multimodal:** Mendukung dokumen (`PDF`, `DOCX`, `XLSX`, `CSV`, `PPTX`, kode) dengan RAG lokal serta gambar yang dikirim langsung ke Chrome Prompt API.
 - **Input Suara Cerdas + Auto-Submit:** Browser memakai `SpeechRecognition` bawaan; aplikasi native macOS memakai `SFSpeechRecognizer` on-device. Hasil dikte otomatis diperiksa oleh **Chrome `LanguageDetector` API** untuk menyelaraskan toggle `ID / EN` dan bahasa respons/TTS.
-- **Berbagi HTTPS LAN + QR Code 1-Klik:** Ikon QR Code di toolbar atas dan panel **Kontrol → Server** menampilkan tautan `https://<IP-WiFi>:3443` lengkap dengan QR Code offline.
+- **Berbagi HTTPS LAN + QR Code 1-Klik:** Ikon QR Code di toolbar atas dan panel **Kontrol → Server** menampilkan tautan `https://<IP-WiFi>:3444` lengkap dengan QR Code offline.
 - **Mode Live Anti-Sleep:** Memakai **Screen Wake Lock API** agar layar Android/iPhone tidak mati selama sesi Live berjalan, serta TTS neural lokal (`tts_engine/`) dengan penutup audio halus tanpa noise ekor.
 - **Kontrol Tampilan & Workspace Persisten:** Pengatur ukuran teks percakapan (`AA`, `12 px`–`22 px`), tema Gelap/Terang, bookmark, memori, ekspor Markdown/JSON/PDF/Word, dan penyimpanan SQLite lokal (`.data/litert-openui.db`).
 
@@ -36,7 +36,7 @@ Selama ini, menjalankan AI lokal sering menuntut kompromi yang melelahkan: memas
 ```
 
 Skrip ini otomatis:
-1. Menjalankan server web (`http://127.0.0.1:47831`) dan proxy **HTTPS LAN** (`https://<IP-WiFi>:3443`).
+1. Menjalankan server web (`http://127.0.0.1:47832`) dan proxy **HTTPS LAN** (`https://<IP-WiFi>:3444`).
 2. Mengecek flag di `Local State` Chrome & bobot model on-device via `scripts/ensure_chrome_requirements.sh`. Jika belum siap, halaman `/cek-requirement-chrome.html?autodownload=1` otomatis dibuka untuk mengunduh model.
 3. Membuka Chrome dengan seluruh flag Built-in AI dan WebGPU aktif.
 
@@ -57,9 +57,24 @@ npm run typecheck
 npm run build:all
 ```
 
+Untuk membangun paket sesuai OS yang sedang digunakan:
+
+```bash
+npm ci
+npm run build:platform
+```
+
+Perintah ini memilih builder otomatis:
+
+- macOS → paket aplikasi `.app` / DMG
+- Windows → installer NSIS `.exe`
+- Linux → `AppImage` dan paket `.deb`
+
 `npm run build:all` membangun aplikasi web Next.js (`next build --webpack`) sekaligus mengompilasi `EduVis On-Device.app` (`macos/build_macos_app.py`).
 
-> **Catatan Aplikasi Native macOS:** `EduVis On-Device.app` menggunakan `WKWebView` dan otomatis membuka tab Chrome Host di background pada `http://127.0.0.1:47831` apabila Chrome Host belum terhubung ke `/api/lan-relay`.
+> **Catatan Aplikasi Native macOS:** `EduVis On-Device.app` menggunakan `WKWebView` dan otomatis membuka tab Chrome Host di background pada `http://127.0.0.1:47832` apabila Chrome Host belum terhubung ke `/api/lan-relay`.
+>
+> **Mac Intel:** Jalankan build di Mac Intel untuk menghasilkan paket `x64`; Apple Silicon menghasilkan paket `arm64`. Paket native saat ini memerlukan macOS 13 Ventura atau lebih baru. Aplikasi shell dapat berjalan, tetapi Chrome Built-in On-Device AI tetap bergantung pada dukungan Chrome dan perangkat.
 
 ---
 
@@ -67,7 +82,7 @@ npm run build:all
 
 ### Overview
 
-**EduVis On-Device** (`EduVis-Ai-OnDevice-Studio`) is a 100% local AI workspace built around **Chrome Built-in On-Device AI** (`window.LanguageModel` Gemini Nano / Gemma 4, `PromptAPIMultimodalInput`, `Summarizer`, `Writer`, and `LanguageDetector`). Through the **Chrome Host LAN Relay** (`/api/lan-relay`) and **HTTPS LAN** proxy (port `3443`), a single Mac running Chrome Host can share on-device AI capabilities via QR Code with the native macOS app (`EduVis On-Device.app`), Android phones, iPhones, and tablets on the same Wi-Fi network.
+**EduVis On-Device** (`EduVis-Ai-OnDevice-Studio`) is a 100% local AI workspace built around **Chrome Built-in On-Device AI** (`window.LanguageModel` Gemini Nano / Gemma 4, `PromptAPIMultimodalInput`, `Summarizer`, `Writer`, and `LanguageDetector`). Through the **Chrome Host LAN Relay** (`/api/lan-relay`) and **HTTPS LAN** proxy (port `3444`), a single Mac running Chrome Host can share on-device AI capabilities via QR Code with the native macOS app (`EduVis On-Device.app`), Android phones, iPhones, and tablets on the same Wi-Fi network.
 
 ### Why the Chrome On-Device AI Backend?
 
@@ -76,7 +91,7 @@ Running AI locally has traditionally meant installing separate model servers, wr
 - **Complete data sovereignty at zero token cost:** Prompts, sensitive documents, images, and conversation history stay on your device and trusted local network—no paid API keys and no cloud data exposure.
 - **Zero extra AI runtime overhead:** No standalone LLM daemon to compile or manage; running `Start OpenUi-Ondevice.command` turns Chrome into a ready-to-serve inference host.
 - **Cohesive multimodal & language pipeline:** Document profiling (`PDF`, `DOCX`, `XLSX`, `CSV`, code), image analysis (`PromptAPIMultimodalInput`), auto-submit voice dictation, and `LanguageDetector` language alignment work together seamlessly.
-- **One host, many devices via LAN Relay:** Via the HTTPS LAN proxy (`3443`) and 1-click QR Code, lightweight clients like phones or `EduVis On-Device.app` use on-device AI without downloading model weights locally.
+- **One host, many devices via LAN Relay:** Via the HTTPS LAN proxy (`3444`) and 1-click QR Code, lightweight clients like phones or `EduVis On-Device.app` use on-device AI without downloading model weights locally.
 
 ### Quick Start (macOS 1-Click)
 
@@ -84,7 +99,7 @@ Running AI locally has traditionally meant installing separate model servers, wr
 ./"Start OpenUi-Ondevice.command"
 ```
 
-This starts the web server (`http://127.0.0.1:47831`) and HTTPS LAN proxy (`3443`), checks Chrome flags and model weights via `scripts/ensure_chrome_requirements.sh` (opening `/cek-requirement-chrome.html?autodownload=1` on first setup if needed), and launches Chrome with Built-in AI and WebGPU flags enabled.
+This starts the web server (`http://127.0.0.1:47832`) and HTTPS LAN proxy (`3444`), checks Chrome flags and model weights via `scripts/ensure_chrome_requirements.sh` (opening `/cek-requirement-chrome.html?autodownload=1` on first setup if needed), and launches Chrome with Built-in AI and WebGPU flags enabled.
 
 ### Development & Full Build
 
@@ -95,3 +110,29 @@ npm run build:all
 ```
 
 `npm run build:all` builds both the Next.js web app and the native macOS bundle (`EduVis On-Device.app`).
+
+To build an installer for the OS you are currently using:
+
+```bash
+npm ci
+npm run build:platform
+```
+
+The universal command automatically selects macOS packaging, Windows NSIS, or Linux AppImage/DEB.
+
+### Portable Build
+
+```bash
+npm ci
+npm run build:portable
+```
+
+This creates a portable artefact on the OS running the command:
+
+- macOS: native-architecture `.app` inside a ZIP plus unsigned DMG (`arm64` on Apple Silicon, `x64` on Intel)
+- Windows: one-file portable `.exe`
+- Linux: portable AppImage
+
+Chrome Built-in On-Device AI is the primary backend. LiteRT-LM and offline TTS assets are optional and are not required to start the application.
+
+> **Intel Macs:** Run the build on an Intel Mac to produce the `x64` package; Apple Silicon produces `arm64`. The native macOS package currently requires macOS 13 Ventura or later. The app shell can run, but Chrome Built-in On-Device AI availability still depends on Chrome and device support.

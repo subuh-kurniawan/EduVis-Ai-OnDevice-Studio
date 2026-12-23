@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": [
       "./tts_engine/**",
-      "./EduVis LiteRT Studio.app/**",
+      "./EduVis Chrome On-Device AI Studio.app/**",
       "./LiteRT Studio.app/**",
       "./dist/**",
       "./.data/**",

@@ -3,6 +3,7 @@ import { translateUi } from "@/lib/localization";
 
 import { isSafeHttpUrl } from "@/lib/artifacts";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { downloadText } from "@/lib/download";
 import { library } from "@/lib/library";
 import { createOpenUIToolProvider } from "@/lib/openui-tool-provider";
 import type { MemoryCategory, MiniAppItem } from "@/lib/types";
@@ -234,13 +235,7 @@ export function MiniAppShelf({
               .toLowerCase()
               .replace(/[^a-z0-9-_]+/g, "-")
               .replace(/^-+|-+$/g, "") || "laporan-mini-app";
-          const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `${safeName}.md`;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          downloadText(markdown, `${safeName}.md`, "text/markdown;charset=utf-8");
         }
       }
     },

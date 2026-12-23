@@ -11,6 +11,9 @@
     "desktop:smoke:production": "npm run build:desktop && electron desktop/main.mjs --production-smoke-test --smoke-test",
     "build:desktop": "cross-env DOCKER_STANDALONE=1 npm run build && node scripts/prepare_desktop.mjs",
     "desktop:package": "node scripts/package_desktop.mjs",
+    "desktop:package:portable": "node scripts/package_desktop_portable.mjs",
+    "build:platform": "node scripts/build_platform.mjs",
+    "build:portable": "node scripts/build_portable.mjs",
     "dev:local": "python3 scripts/start_local.py --share",
     "build:macos": "python3 macos/build_macos_app.py",
     "build:web": "npm run build",
@@ -61,7 +64,7 @@
   },
   "build": {
     "appId": "com.litert.studio.desktop",
-    "productName": "EduVis On-Device",
+    "productName": "EduVis Chrome On-Device AI Studio",
     "asar": true,
     "directories": {
       "buildResources": "dist/desktop",

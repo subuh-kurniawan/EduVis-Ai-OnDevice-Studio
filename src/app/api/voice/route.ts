@@ -138,6 +138,7 @@ declare global {
   var __litertTtsActiveRequests: number | undefined;
   var __litertTtsStopPromise: Promise<void> | undefined;
   var __litertTtsStartPromise: Promise<void> | undefined;
+  var __litertTtsLock: Promise<unknown> | undefined;
 }
 
 export interface LocalSpeakerOption {
@@ -242,68 +243,80 @@ async function probeNeuralTtsServer(): Promise<{
   };
 }
 
+function withTtsLock<T>(task: () => Promise<T>): Promise<T> {
+  const releaseLock = async () => {
+    globalThis.__litertTtsLock = undefined;
+  };
+  const previous = globalThis.__litertTtsLock;
+  const acquire = (previous ?? Promise.resolve()).then(() => task()).finally(releaseLock);
+  globalThis.__litertTtsLock = acquire;
+  return acquire;
+}
+
 async function ensureNeuralTtsProcess(): Promise<void> {
-  if (globalThis.__litertTtsStartPromise) {
-    return globalThis.__litertTtsStartPromise;
-  }
-
-  const startTask = (async () => {
-    if (globalThis.__litertTtsStopPromise) {
-      await globalThis.__litertTtsStopPromise;
+  await withTtsLock(async (): Promise<void> => {
+    if (globalThis.__litertTtsStartPromise) {
+      return globalThis.__litertTtsStartPromise;
     }
 
-    const existing = await probeNeuralTtsServer();
-    if (globalThis.__litertTtsStopPromise) {
-      await globalThis.__litertTtsStopPromise;
-    } else if (existing.online) {
-      return;
-    }
-
-    const recheck = await probeNeuralTtsServer();
-    if (recheck.online) return;
-
-    const ttsPython = resolveTtsPythonExecutable();
-    if (!fs.existsSync(LOCAL_TTS_SCRIPT) || !ttsPython) {
-      throw new Error(
-        `Runtime Neural TTS lokal belum disiapkan. Jalankan "python3.11 scripts/setup_local_tts.py" dari workspace ${process.cwd()}.`,
-      );
-    }
-
-    if (!globalThis.__litertManagedTtsProc || globalThis.__litertManagedTtsProc.exitCode !== null) {
-      const ttsEnv: NodeJS.ProcessEnv = {
-        ...process.env,
-        LITERT_TTS_PORT: String(LOCAL_TTS_PORT),
-        PYTHONDONTWRITEBYTECODE: "1",
-        LITERT_TTS_DATA_DIR: LOCAL_TTS_DIR,
-      };
-      if (process.env.LITERT_TTS_PYTHONHOME) {
-        ttsEnv.PYTHONHOME = process.env.LITERT_TTS_PYTHONHOME;
+    const startTask = (async () => {
+      if (globalThis.__litertTtsStopPromise) {
+        await globalThis.__litertTtsStopPromise;
       }
-      if (process.env.LITERT_TTS_PYTHONPATH) {
-        ttsEnv.PYTHONPATH = process.env.LITERT_TTS_PYTHONPATH;
+
+      const existing = await probeNeuralTtsServer();
+      if (globalThis.__litertTtsStopPromise) {
+        await globalThis.__litertTtsStopPromise;
+      } else if (existing.online) {
+        return;
       }
-      const child = spawn(/*turbopackIgnore: true*/ ttsPython, [LOCAL_TTS_SCRIPT], {
-        cwd: LOCAL_TTS_DIR,
-        env: ttsEnv,
-        stdio: "ignore",
-        detached: true,
-      });
-      child.unref();
-      globalThis.__litertManagedTtsProc = child;
-      child.once("exit", () => {
-        if (globalThis.__litertManagedTtsProc === child) {
-          globalThis.__litertManagedTtsProc = undefined;
+
+      const recheck = await probeNeuralTtsServer();
+      if (recheck.online) return;
+
+      const ttsPython = resolveTtsPythonExecutable();
+      if (!fs.existsSync(LOCAL_TTS_SCRIPT) || !ttsPython) {
+        throw new Error(
+          `Runtime Neural TTS lokal belum disiapkan. Jalankan "python3.11 scripts/setup_local_tts.py" dari workspace ${process.cwd()}.`,
+        );
+      }
+
+      if (!globalThis.__litertManagedTtsProc || globalThis.__litertManagedTtsProc.exitCode !== null) {
+        const ttsEnv: NodeJS.ProcessEnv = {
+          ...process.env,
+          LITERT_TTS_PORT: String(LOCAL_TTS_PORT),
+          PYTHONDONTWRITEBYTECODE: "1",
+          LITERT_TTS_DATA_DIR: LOCAL_TTS_DIR,
+        };
+        if (process.env.LITERT_TTS_PYTHONHOME) {
+          ttsEnv.PYTHONHOME = process.env.LITERT_TTS_PYTHONHOME;
         }
-      });
-    }
-  })().finally(() => {
-    if (globalThis.__litertTtsStartPromise === startTask) {
-      globalThis.__litertTtsStartPromise = undefined;
-    }
-  });
+        if (process.env.LITERT_TTS_PYTHONPATH) {
+          ttsEnv.PYTHONPATH = process.env.LITERT_TTS_PYTHONPATH;
+        }
+        const child = spawn(/*turbopackIgnore: true*/ ttsPython, [LOCAL_TTS_SCRIPT], {
+          cwd: LOCAL_TTS_DIR,
+          env: ttsEnv,
+          stdio: "ignore",
+          detached: true,
+        });
+        child.unref();
+        globalThis.__litertManagedTtsProc = child;
+        child.once("exit", () => {
+          if (globalThis.__litertManagedTtsProc === child) {
+            globalThis.__litertManagedTtsProc = undefined;
+          }
+        });
+      }
+    })().finally(() => {
+      if (globalThis.__litertTtsStartPromise === startTask) {
+        globalThis.__litertTtsStartPromise = undefined;
+      }
+    });
 
-  globalThis.__litertTtsStartPromise = startTask;
-  return startTask;
+    globalThis.__litertTtsStartPromise = startTask;
+    return startTask;
+  });
 }
 
 function acquireNeuralTtsRequest(): () => void {

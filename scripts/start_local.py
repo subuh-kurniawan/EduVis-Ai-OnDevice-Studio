@@ -23,8 +23,8 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_BASE_URL = "http://127.0.0.1:1235/v1"
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
-DEFAULT_WEB_PORT = 47831
-DEFAULT_HTTPS_PORT = 3443
+DEFAULT_WEB_PORT = 47832
+DEFAULT_HTTPS_PORT = 3444
 
 
 class LauncherError(RuntimeError):
@@ -631,11 +631,11 @@ def find_npm():
 
 
 def run():
-    parser = argparse.ArgumentParser(description="LiteRT Studio Local & LAN Launcher")
+    parser = argparse.ArgumentParser(description="EduVis Chrome On-Device AI Studio Local & LAN Launcher")
     parser.add_argument(
         "--share",
         action="store_true",
-        help="Bagikan aplikasi ke jaringan Wi-Fi/LAN (bind 0.0.0.0 + HTTPS TLS proxy pada port 3443).",
+        help="Bagikan aplikasi ke jaringan Wi-Fi/LAN (bind 0.0.0.0 + HTTPS TLS proxy pada port 3444).",
     )
     parser.add_argument(
         "--prod",
@@ -821,7 +821,7 @@ def run():
         )
 
     mode_label = "produksi (next start)" if use_prod else "pengembangan (next dev)"
-    print(f"[launcher] Menjalankan LiteRT Studio [{mode_label}] di http://127.0.0.1:{args.port}", flush=True)
+    print(f"[launcher] Menjalankan EduVis Chrome On-Device AI Studio [{mode_label}] di http://127.0.0.1:{args.port}", flush=True)
     if share_enabled and lan_ips:
         for ip in lan_ips:
             print(f"[launcher] Share LAN HTTPS: https://{ip}:{args.https_port}", flush=True)

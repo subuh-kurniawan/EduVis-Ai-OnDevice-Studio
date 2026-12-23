@@ -194,7 +194,7 @@ export function buildWordCompatibleHtmlExport(
 <meta charset="utf-8" />
 <meta name="ProgId" content="Word.Document" />
 <meta name="color-scheme" content="${theme}" />
-<title>${escapeHtml(title)} — EduVis LiteRT Studio</title>
+<title>${escapeHtml(title)} — EduVis Chrome On-Device AI Studio</title>
 <style>
 ${appCss.replace(/<\/style/gi, "<\\\\/style")}
 ${WORD_EXPORT_CSS}

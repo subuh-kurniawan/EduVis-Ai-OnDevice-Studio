@@ -315,7 +315,7 @@ export const englishUiMessages: Record<string, string> = {
   "Perkecil": "Zoom out",
   "Perkecil diagram": "Zoom out on diagram",
   "Persona Kustom (SQLite)": "Custom Persona (SQLite)",
-  "Pintasan Keyboard EduVis LiteRT Studio": "EduVis LiteRT Studio Keyboard Shortcuts",
+  "Pintasan Keyboard EduVis Chrome On-Device AI Studio": "EduVis Chrome On-Device AI Studio Keyboard Shortcuts",
   "Presisi Kode/Fakta (3)": "Code/Facts Precision (3)",
   "Progres pemutaran podcast": "Podcast playback progress",
   "Pulihkan Backup": "Restore Backup",

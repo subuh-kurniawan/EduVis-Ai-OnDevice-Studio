@@ -3,6 +3,7 @@ import { translateUi } from "@/lib/localization";
 
 import { jsonrepair } from "jsonrepair";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { downloadBlob as triggerFileDownload, downloadDataUrl } from "@/lib/download";
 import type { ArtifactItem } from "@/lib/types";
 import { createPortal } from "react-dom";
 import {
@@ -47,12 +48,7 @@ export interface SandboxLogEntry {
 
 function downloadBlob(filename: string, content: string | Blob, mime = "text/plain;charset=utf-8") {
   const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerFileDownload(blob, filename);
 }
 
 function VisualPreviewDialog({
@@ -2060,13 +2056,7 @@ export function ChartLiveCard({
               className="ws-btn-ghost-xs"
               onClick={() => {
                 const csv = chartConfigToCsv(parsedPreview);
-                const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "chart-data.csv";
-                a.click();
-                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                downloadBlob("chart-data.csv", csv, "text/csv;charset=utf-8");
               }}
             >
               <DownloadIcon size={12} />
@@ -2080,10 +2070,7 @@ export function ChartLiveCard({
               onClick={() => {
                 const url = instanceRef.current?.toBase64Image("image/png", 1);
                 if (!url) return;
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "chart.png";
-                a.click();
+                downloadDataUrl(url, "chart.png");
               }}
             >
               <DownloadIcon size={12} />

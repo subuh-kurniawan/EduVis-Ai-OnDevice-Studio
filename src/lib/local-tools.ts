@@ -1031,7 +1031,7 @@ export function createLocalTools(context: {
           return { error: `Path '${subDir || "src"}' bukan direktori.` };
         }
 
-        const SKIP_DIRS = new Set(["node_modules", ".next", ".git", ".data", "vendor", "tts_engine", "LiteRT Studio.app", "EduVis LiteRT Studio.app"]);
+        const SKIP_DIRS = new Set(["node_modules", ".next", ".git", ".data", "vendor", "tts_engine", "LiteRT Studio.app", "EduVis Chrome On-Device AI Studio.app"]);
         const ALLOWED_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", ".json", ".py", ".swift", ".md"]);
         const matches: Array<{ file: string; line: number; preview: string }> = [];
 
